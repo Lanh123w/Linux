@@ -53,6 +53,7 @@ def save():
     tmp.write_text(json.dumps(config))
     tmp.replace(prefs)
     sync_theme()
+    if not secondary and '--shell' in sys.argv:GLib.idle_add(update_targets)
 palettes=[('Nebula','48ddff','af53ff'),('Aurora','46ffd5','4894ff'),('Sakura','ff93d4','eb58ff'),('Solar','ffcc60','ff693f')]
 def sync_theme():
     global cyan,violet,light
@@ -418,24 +419,39 @@ def draw(widget,ctx):
     txt(954,117,'rpm',8,muted)
     txt(877,141,d.get('discrete','GPU'),10,violet,False,False,98)
     c.restore()
-    y=H-36;length=(len(dock)+2)*55+25;left=(1200-length)/2
+    items=dock+minimized_windows()
+    spacing=dock_spacing(len(items))
+    y=H-36;length=(len(items)+2)*spacing+25;left=(1200-length)/2
     box(left,y-32,length,60,22,'101639',.88)
     line([(left+20,y+28),(left+82,y+28)],cyan,2);line([(left+length-82,y+28),(left+length-20,y+28)],violet,2)
-    running=[w.get_class_group_name().lower() for w in screen.get_windows() if not w.is_skip_tasklist() and w.get_class_group_name()]
-    for i,a in enumerate([None]+dock+['user-trash']):
-        x=left+40+55*i;big=abs(hover[0]-x)<26 and abs(hover[1]-y)<32
+    for i,a in enumerate([None]+items+['user-trash']):
+        x=600+(i-(len(items)+1)/2)*spacing
+        big=abs(hover[0]-x)<spacing/2 and abs(hover[1]-y)<32
         if a is None:
             for u in [-1,0,1]:
                 for v in [-1,0,1]:box(x+u*8-2,y+v*8-2,4,4,1,muted)
             fn=open_menu
-        elif isinstance(a,str):icon(a,x,y,34);fn=lambda:run('gio','open','trash:///')
+        elif isinstance(a,str):icon(a,x,y,min(34,int(spacing*.85)));fn=lambda:run('gio','open','trash:///')
         else:
-            icon(a,x,y-8 if big else y,48 if big else 34)
+            temporary=isinstance(a,Wnck.Window)
+            win=a if temporary else matching(a)
+            size=max(5,min(48 if big else 34,int(spacing*.88)))
+            if temporary:
+                pix=a.get_icon()
+                if pix:
+                    c.save();c.translate(x-size/2,y-size/2-(8 if big else 0))
+                    c.scale(size/pix.get_width(),size/pix.get_height())
+                    Gdk.cairo_set_source_pixbuf(c,pix,0,0);c.paint();c.restore()
+                else:icon('application-x-executable',x,y,size)
+            else:icon(a,x,y-8 if big else y,size)
             if big:
-                box(x-85,y-74,170,27,8);txt(x,y-56,a.get_display_name(),11,white,False,True,155)
-            if any(k and k in a.get_id().lower() for k in running):arc(x,y+22,2,0,2*pi,cyan,2)
-            fn=lambda a=a:activate(a)
-        hit(x-27,y-32,54,62,fn)
+                label=(a.get_name() or 'Cửa sổ') if temporary else a.get_display_name()
+                box(x-85,y-74,170,27,8);txt(x,y-56,label,11,white,False,True,155)
+            if win:
+                if win.is_minimized():line([(x-6,y+22),(x+6,y+22)],cyan,2.5)
+                else:arc(x,y+22,2,0,2*pi,cyan,2)
+            fn=(lambda a=a:restore_window(a)) if temporary else (lambda a=a:activate(a))
+        hit(x-spacing/2,y-32,spacing,62,fn)
     for j in range(min(screen.get_workspace_count(),5)):
         x=1148-j*36;box(x,H-46,31,30,7,'631ab3' if j==n else '111535');txt(x+15,H-26,j+1,12,white,False,True);hit(x,H-46,31,30,lambda j=j:workspace(j))
     if thumb is not None and widget in (globals().get('window'),layers.get('dock')) and not gaming:
@@ -672,13 +688,17 @@ def show_media():
     if not t:return
     def worker():
         try:
-            if 'chrom' in t[0][0].lower():
+            import dbus
+            bus=dbus.SessionBus(private=True)
+            if any(tag in t[0][0].lower() for tag in ('chrom','coccoc')):
                 from chrome_host import focus
-                if focus(t[0][2],d.get('playing')):return
-                external('notify-send','NOVA','Không xác định được tab. Kiểm tra tiện ích NOVA trong Chrome.')
+                try:
+                    proxy=bus.get_object('org.freedesktop.DBus','/org/freedesktop/DBus')
+                    pid=dbus.Interface(proxy,'org.freedesktop.DBus').GetConnectionUnixProcessID(t[0][0])
+                finally:bus.close()
+                if focus(t[0][2],t[4]>0,pid):return
+                external('notify-send','NOVA','Không xác định được tab. Kiểm tra tiện ích NOVA trong trình duyệt đang phát.')
             else:
-                import dbus
-                bus=dbus.SessionBus(private=True)
                 try:dbus.Interface(bus.get_object(t[0][0],'/org/mpris/MediaPlayer2'),'org.mpris.MediaPlayer2').Raise(timeout=1)
                 finally:bus.close()
         except Exception:GLib.idle_add(message,'Không mở được trình phát')
@@ -817,7 +837,8 @@ def scroll(w,e):
 drag=None;press_point=None
 def dock_index(e):
     x,y=(e.x_root-geo.x)*1200/width,(e.y_root-geo.y)*1200/width
-    k=round((x-600)/55+(len(dock)-1)/2)
+    count=len(dock)+len(minimized_windows())
+    k=round((x-600)/dock_spacing(count)+(count-1)/2)
     return k if H-68<y<H and 0<=k<len(dock) else None
 pressed_button=None
 def press(w,e):
@@ -960,7 +981,9 @@ def tick():
     if anim:layers['wheel'].queue_draw()
     if secondary:return True
     global thumb,thumb_name,thumb_since
-    k=round((x-600)/55+(len(dock)-1)/2)
+    if not (H-90<y<H or H-90<old[1]<H or thumb_name):return True
+    count=len(dock)+len(minimized_windows())
+    k=round((x-600)/dock_spacing(count)+(count-1)/2)
     candidate=dock[k] if not gaming and H-68<y<H and 0<=k<len(dock) else None
     if candidate!=thumb_name:
         thumb_name=candidate;thumb_since=time.monotonic()
@@ -989,21 +1012,67 @@ def media(cmd):
     threading.Thread(target=worker,daemon=True).start()
 def matches(app,win):
     if win.is_skip_tasklist():return False
-    app_id=app.get_id().lower().replace('-','')
-    group=(win.get_class_group_name() or '').lower().replace('-','')
-    clazz=(win.get_class_instance_name() or '').lower().replace('-','')
-    return any(k and k in app_id for k in (group,clazz))
+    def norm(s):return (s or '').lower().replace('-','').split(' (')[0]
+    key=norm(app.get_id()).removesuffix('.desktop')
+    names={norm(win.get_class_group_name()),norm(win.get_class_instance_name())}-{''}
+    explicit=norm(getattr(app,'get_startup_wm_class',lambda:None)())
+    if explicit and explicit in names:return True
+    return bool(names & {key,key.split('.')[-1],norm(os.path.basename(app.get_executable() or ''))})
+
+def minimized_windows():
+    windows=[win for win in screen.get_windows() if win.is_minimized() and not win.is_skip_tasklist()
+             and not any(matches(app,win) for app in dock)]
+    return sorted(windows,key=lambda w:w.get_xid())
+
+def dock_spacing(count):return min(55,780/(count+2))
+
+minimized_at={}
 def matching(app):
-    return next((win for win in reversed(screen.get_windows_stacked()) if matches(app,win)),None)
+    wins=[w for w in reversed(screen.get_windows_stacked()) if matches(app,w)]
+    return max(wins,key=lambda w:(w.is_minimized(),minimized_at.get(w.get_xid(),0)),default=None)
+
+def restore_window(win):
+    stamp=Gtk.get_current_event_time() or GdkX11.x11_get_server_time(window.get_window())
+    ws=win.get_workspace()
+    if ws and ws!=screen.get_active_workspace():ws.activate(stamp)
+    if win.is_minimized():win.unminimize(stamp)
+    win.activate(stamp)
+
 def activate(app):
-    for win in reversed(screen.get_windows_stacked()):
-        name=(win.get_class_group_name() or '').lower()
-        if matches(app,win):
-            ws=win.get_workspace()
-            if ws:ws.activate(Gtk.get_current_event_time())
-            win.activate(Gtk.get_current_event_time())
-            return
-    launch(app)
+    win=matching(app)
+    if win:restore_window(win)
+    else:launch(app)
+
+def update_targets(*args):
+    extra=minimized_windows()
+    for win in screen.get_windows():
+        if win.is_skip_tasklist():continue
+        count=len(dock)+len(extra)
+        slot=next((i for i,app in enumerate(dock) if matches(app,win)),None)
+        if slot is None:
+            if win in extra:slot=len(dock)+extra.index(win)
+            else:
+                slot=len(dock)+sum(w.get_xid()<win.get_xid() for w in extra)
+                count+=1
+        x=600+(slot-(count-1)/2)*dock_spacing(count)
+        win.set_icon_geometry(geo.x+round((x-17)*scale),geo.y+height-round(53*scale),round(34*scale),round(34*scale))
+    window.queue_draw();layers['dock'].queue_draw()
+    return False
+
+def watch_window(screen,win):
+    def changed(w,mask,state):
+        if mask & Wnck.WindowState.MINIMIZED:
+            if w.is_minimized():minimized_at[w.get_xid()]=time.monotonic()
+            else:minimized_at.pop(w.get_xid(),None)
+            GLib.idle_add(update_targets)
+    win.connect('state-changed',changed)
+    win.connect('class-changed',lambda *_:GLib.idle_add(update_targets))
+    if screen is not None:GLib.idle_add(update_targets)
+
+def forget_window(screen,win):
+    minimized_at.pop(win.get_xid(),None)
+    GLib.idle_add(update_targets)
+
 if '--preview' in sys.argv:width,height=1600,900
 scale=width/1200
 if '--preview' in sys.argv:
@@ -1079,7 +1148,12 @@ if not secondary:start()
 animation=effects.Motion(geo,background_surface,screen)
 playing_file=Path(os.environ.get('XDG_STATE_HOME',Path.home()/'.local/state'))/'nova-os'/('playing-'+str(os.getpid()))
 if '--shell' in sys.argv:
-    if not secondary:screen.connect('active-workspace-changed',animation.switch)
+    if not secondary:
+        screen.connect('active-workspace-changed',animation.switch)
+        screen.connect('window-opened',watch_window)
+        screen.connect('window-closed',forget_window)
+        for win in screen.get_windows():watch_window(None,win)
+        GLib.idle_add(update_targets)
     session_bus=Gio.bus_get_sync(Gio.BusType.SESSION,None)
     session_bus.signal_subscribe('org.cinnamon.ScreenSaver','org.cinnamon.ScreenSaver','ActiveChanged',
         '/org/cinnamon/ScreenSaver',None,Gio.DBusSignalFlags.NONE,lambda *args:animation.lock_changed(args[5]))
@@ -1097,10 +1171,6 @@ def monitor_policy():
         visible=current and win.is_visible_on_workspace(current) and not win.is_minimized()
         if local:
             if visible and (win.is_fullscreen() or win.is_maximized()):covered=True
-            if '--shell' in sys.argv:
-                index=next((i for i,a in enumerate(dock) if matches(a,win)),None)
-                dx=600 if index is None else 600+55*(index-(len(dock)-1)/2)
-                win.set_icon_geometry(geo.x+int((dx-17)*scale),geo.y+height-int(53*scale),int(34*scale),int(34*scale))
         if enabled and runtime.game_process(win.get_pid(),config.get('games',[])):
             game=win
             if local and visible:local_game=win
@@ -1157,6 +1227,7 @@ def periodic():
         newer=json.loads(prefs.read_text())
         if newer!=config:
             config=newer;sync_theme();catalog()
+            if not secondary and '--shell' in sys.argv:GLib.idle_add(update_targets)
     except (OSError,ValueError):pass
     if secondary:return True
     monitor_policy()

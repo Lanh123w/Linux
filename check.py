@@ -61,8 +61,8 @@ def test():
         key(window,SimpleNamespace(keyval=Gdk.KEY_Escape))
         wait()
         assert not opened and not reveal
-        first=dock[0];x=600-(len(dock)-1)*27.5
-        press(window,event(x,H-36));click(window,event(x+55,H-36))
+        first=dock[0];count=len(dock)+len(minimized_windows());x=600-(count-1)*dock_spacing(count)/2
+        press(window,event(x,H-36));click(window,event(x+dock_spacing(count),H-36))
         assert dock[1]==first
         print('catalog',len(apps),'dock',len(dock),'telemetry',d.get('nums'),d.get('temp'),d.get('bright'),d.get('volume'),d.get('weather'))
         assert d.get('nums') and d.get('bright')!=None and d.get('volume')!=None

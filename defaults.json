@@ -6,6 +6,7 @@
   "order": [
     "nemo.desktop",
     "google-chrome.desktop",
+    "coccoc-browser.desktop",
     "com.microsoft.VSCode.desktop",
     "org.gnome.Rhythmbox3.desktop",
     "pix.desktop",

@@ -1,10 +1,12 @@
 #!/bin/bash
 # Optional official Cốc Cốc repository. Keep the key scoped to this source.
 set -euo pipefail
+cd "$(dirname "$0")"
 [[ $(dpkg --print-architecture) == amd64 ]] || { echo 'Gói này cần amd64'; exit 1; }
 if [[ -f /etc/apt/sources.list.d/coccoc-browser.sources ]]; then
     sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/coccoc-browser.sources -o Dir::Etc::sourceparts=- update
     sudo apt-get --no-remove install -y coccoc-browser-stable
+    /usr/bin/python3 -B register-chrome.py
     exit
 fi
 tmp=$(mktemp -d)
@@ -20,3 +22,4 @@ sudo install -m644 "$tmp/key.gpg" "$key"
 sudo install -m644 "$tmp/browser.list" "$list"
 sudo apt-get -o Dir::Etc::sourcelist="$list" -o Dir::Etc::sourceparts=- update
 sudo apt-get --no-remove install -y coccoc-browser-stable
+/usr/bin/python3 -B register-chrome.py

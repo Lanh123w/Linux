@@ -61,7 +61,7 @@ Cài tùy chọn [Cốc Cốc cho Linux](https://coccoc.com/download/linux) trê
 |---|---|
 | Mép trái | Rê vào, cuộn chọn ứng dụng, gõ để lọc, Enter để mở và Esc để đóng. Tab hoặc biểu tượng trên cung trong để đổi nhóm. |
 | Launcher | Chuột phải ghim hoặc bỏ ghim ứng dụng đang sáng. Kéo biểu tượng xuống vị trí mong muốn trên Dock để ghim hoặc sắp xếp. |
-| Dock | Kéo thả sắp xếp, tối đa 11 ứng dụng. Khi cửa sổ che desktop, rê sát mép dưới để gọi dock. |
+| Dock | Ghim tối đa 11 ứng dụng. Khi thu nhỏ ứng dụng chưa ghim, Dock thêm biểu tượng tạm cho từng cửa sổ. Bấm biểu tượng để khôi phục cửa sổ trên workspace cũ. Với ứng dụng đã ghim, ưu tiên cửa sổ vừa thu nhỏ. Khi cửa sổ che desktop, rê sát mép dưới để gọi dock. |
 | Quick Settings | Ghim bên phải nền. Khi dùng ứng dụng, bấm cụm trạng thái để mở bảng nổi. Bấm lại để đóng. Bấm chuông để xem thông báo. |
 | Quạt tản nhiệt | Êm, Cân bằng, Hiệu năng dùng power-profiles-daemon. Trên Dell G15 đã thử, các chế độ tương ứng quiet, balanced và performance. Êm đồng thời bật tiết kiệm pin. Firmware điều chỉnh RPM theo nhiệt độ. |
 | G MAX | Trên Dell G15 hỗ trợ Game Shift qua alienware-wmi, nút đỏ báo Hiệu năng đang bật. Bấm để chuyển giữa Hiệu năng và mức Êm hoặc Cân bằng gần nhất. Khi chưa có lịch sử, tắt G MAX trở về Cân bằng. Dùng quyền sẵn có của power-profiles-daemon, không cài quy tắc sudo. |
@@ -119,7 +119,9 @@ Thanh tiến trình nằm dưới cụm điều khiển nhạc. Nhấn vào than
 
 Sóng 32 cột phản ánh mức âm thanh khi có trình phát MPRIS đang phát. NOVA đọc qua parec từ luồng Chrome khi chỉ có một luồng Chrome phù hợp, nếu không sẽ dùng đầu ra mặc định. Không dùng micro, không lưu âm thanh. Yêu cầu pulseaudio-utils và đầu ra có nguồn monitor.
 
-### Mở tab nhạc Chrome
+### Mở tab nhạc Chrome và Cốc Cốc
+
+Khi đã cài Cốc Cốc, bộ cài NOVA ghim trình duyệt cạnh Chrome nếu Dock còn chỗ và tạo lối tắt cá nhân để nạp tiện ích khi mở từ Dock. Nếu trình duyệt chạy sẵn trước khi cài, thoát hẳn rồi mở lại từ Dock. Lần đầu cần tự xem điều khoản của trình duyệt. NOVA chuyển yêu cầu đến đúng tiến trình trình duyệt đang cung cấp ảnh bìa qua MPRIS. Nếu hồ sơ chưa nạp tiện ích, làm theo bước dưới đây trong trình duyệt tương ứng.
 
 Vào chrome://extensions trong hồ sơ đang phát nhạc. Bật Developer mode (Chế độ dành cho nhà phát triển), chọn Load unpacked (Tải tiện ích đã giải nén), chọn thư mục ~/.local/share/nova-chrome. Giữ thư mục đó sau khi nạp. Bấm ảnh bìa trong Quick Settings. Tiện ích ưu tiên tab phát âm thanh khớp tiêu đề; nếu không phân biệt được nhiều tab, có thể không chọn được. Không hỗ trợ cửa sổ ẩn danh.
 

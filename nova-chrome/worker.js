@@ -12,6 +12,8 @@ async function focusMedia(msg) {
     (matching.length===1 ? matching[0] : matching.find(t=>t.id===last)));
   if(!tab)return false;
   await chrome.tabs.update(tab.id,{active:true});
+  const win=await chrome.windows.get(tab.windowId);
+  if(win.state==='minimized')await chrome.windows.update(win.id,{state:'normal'});
   await chrome.windows.update(tab.windowId,{focused:true});
   last=tab.id;
   return true;
