@@ -73,3 +73,19 @@ with tempfile.TemporaryDirectory() as tmp:
     anim.switch(screen,Workspace(0))
     assert names==['portal','cube']
     print('PASS unlock and workspace frames')
+
+# The moving wheels, spray and road reflections must stay inside the car region.
+def car_pixels(t,low=False):
+    surface=cairo.ImageSurface(cairo.FORMAT_RGB24,1672,941)
+    context=cairo.Context(surface)
+    context.scale(1672/1200,1)
+    aurora.drive(context,941,t,low)
+    def sample(x,y):
+        data=surface.get_data()
+        return b''.join(bytes(data[(j*1672+x)*4:(j*1672+x+16)*4]) for j in range(y,y+20))
+    assert not any(sample(500,500))
+    return [sample(860,739),sample(1014,746),sample(1014,813)]
+frames=[car_pixels(t) for t in (0,.04,.08)]
+assert all(len(set(region))==3 for region in zip(*frames))
+assert car_pixels(.4,True)[0]!=frames[0][0]
+print('PASS animated wheels and reflected motion')

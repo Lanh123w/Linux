@@ -47,6 +47,9 @@ Cài tùy chọn [Cốc Cốc cho Linux](https://coccoc.com/download/linux) trê
 
 ## Tính năng phiên NOVA 2
 
+- Xe trên nền thành phố có vành quay, ánh sáng trượt trên thân xe, tia nước và phản chiếu. Hiệu ứng dùng chung tùy chọn ánh sáng theo giờ trong Cá nhân hóa. Khi dùng pin, NOVA giảm tần suất vẽ và bỏ phần phản chiếu bánh xe động. Khi khóa màn hình, chạy game hoặc có cửa sổ phóng to che màn chính, bộ hẹn giờ ngừng yêu cầu vẽ xe.
+- Một tiến trình GTK quản lý các màn hình, mỗi màn có trạng thái giao diện riêng và dùng chung dữ liệu ảnh nền. NOVA vẽ xe trực tiếp bằng Cairo, không nạp video hoặc lưu chuỗi khung hình.
+
 - Lõi N bên phải dùng hai quỹ đạo CPU và GPU. Màu chuyển khi đạt 68°C và 82°C. Hiệu năng trên Dell G15 dùng đỏ tím. Cảnh mưa, sao băng và phản chiếu giảm tần suất khi chạy pin. Trong Cá nhân hóa, bỏ chọn ánh sáng theo giờ để dừng nền động.
 - VI/EN hoặc Super+Space đổi giữa UniKey và bàn phím Mỹ trong NOVA. Phiên mới mặc định tiếng Việt. Nếu IBus mất bộ gõ, NOVA áp dụng lại lựa chọn ở lần kiểm tra tiếp theo. Tùy chọn này ưu tiên hai bộ gõ trên trong phiên NOVA. Cinnamon giữ cơ chế chuyển bàn phím riêng.
 - Chuột trái trên Wi-Fi hoặc Bluetooth quét và hiển thị danh sách ngay trong bảng. Cuộn hoặc dùng mũi tên để chuyển trang. Chuột phải bật/tắt. Wi-Fi bảo mật dùng hộp mật khẩu của NOVA, gửi qua stdin đến NetworkManager. Bluetooth dùng trình xác nhận ghép đôi của hệ thống. Chọn Cài đặt nâng cao cho Wi-Fi doanh nghiệp, mạng ẩn hoặc thiết bị cần tùy chọn khác.

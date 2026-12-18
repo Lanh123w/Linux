@@ -10,7 +10,7 @@ from gi.repository import Gtk, GLib
 # Run the actual renderer in-process, without the session controller.
 sys.argv=['nova.py']
 code=Path(__file__).with_name('nova.py').read_text()
-exec(compile(code.rsplit('Gtk.main()',1)[0],'nova.py','exec'))
+exec(compile(code.rsplit("if __name__=='__main__':",1)[0],'nova.py','exec'))
 pointer=SimpleNamespace(get_position=lambda:(None,geo.x+int(960*scale),geo.y+int(55*scale)))
 for test_win in [window,*layers.values()]:
     test_win.set_accept_focus(False)

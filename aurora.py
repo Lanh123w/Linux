@@ -179,3 +179,84 @@ def panel_logo(c,t,light=False,hover=False,accent='bd59ff'):
         glow(c,x,17,9,ice,.34*sin((pos-.18)*pi/.55))
         y=12.5+10*((x-42)/90)
         glow(c,x,y,3,ink,.68)
+
+# Coordinates in the original 1672 × 941 city artwork.
+def _rim(c,x,y,rx,ry,angle,mirror=False):
+    c.save()
+    c.translate(x,y)
+    c.scale(rx,ry)
+    c.arc(0,0,1,0,2*pi);c.clip()
+    # Fixed brake rotor and caliper behind the rotating alloy.
+    c.set_source_rgb(.018,.012,.063);c.paint()
+    c.set_source_rgb(.084,.056,.16);c.arc(0,0,.71,0,2*pi);c.fill()
+    c.set_source_rgb(.025,.03,.08);c.arc(0,0,.61,0,2*pi);c.fill()
+    c.set_source_rgb(.72,.07,.29);c.set_line_width(.14)
+    c.arc(0,0,.62,2.68,3.45);c.stroke()
+    # An asymmetric hub offset shows the depth of the concave spokes.
+    for k in range(7):
+        a=angle+k*2*pi/7
+        u,v=cos(a),sin(a)
+        for side in (-1,1):
+            tip=a+side*.155
+            tx,ty=cos(tip),sin(tip)
+            c.move_to(.22+.14*u,.14*v)
+            c.line_to(.11+.58*u,.58*v)
+            c.line_to(tx,ty)
+            c.line_to(tx-.056*ty,ty+.056*tx)
+            c.line_to(.08+.55*u-.06*v,.55*v+.06*u)
+            c.line_to(.22+.14*u-.115*v,.14*v+.115*u)
+            c.close_path()
+            shine=.5+.5*cos(tip+1.95)
+            c.set_source_rgb(.12+.26*shine,.07+.22*shine,.32+.53*shine);c.fill()
+    c.set_source_rgb(.04,.018,.09);c.arc(.22,0,.205,0,2*pi);c.fill()
+    c.set_source_rgb(.64,.61,1);c.arc(.22,0,.065,0,2*pi);c.fill()
+    for a,col in ((angle,'71dcff'),(angle+pi,'ef42ff')):
+        c.set_source_rgba(*rgb(col),.92 if not mirror else .4)
+        c.set_line_width(.047);c.arc(0,0,.966,a,a+.95);c.stroke()
+    c.restore()
+
+def drive(c,h,t,low=False):
+    c.save()
+    c.scale(1200/1672,h/941)
+    c.rectangle(760,654,546,191);c.clip()
+    # Camera tracks a car moving left. Road speed follows angular velocity.
+    distance=158*t+18*sin(1.4*t)
+    angle=-distance/41
+    for x,y,rx,ry,contact in ((867.5,749,10.4,25.4,781),(1022.5,757,18.1,34.7,800)):
+        _rim(c,x,y,rx,ry,angle)
+        if not low:
+            c.save()
+            c.translate(0,contact+2)
+            c.scale(1,-.72)
+            c.translate(0,-contact)
+            c.rectangle(x-rx-1,y-ry-1,2*rx+2,2*ry+2);c.clip()
+            c.push_group()
+            _rim(c,x,y,rx,ry,angle,True)
+            c.pop_group_to_source();c.paint_with_alpha(.33);c.restore()
+        # Droplets leave the tyre tangentially, then fall back toward the road.
+        for k in range(6 if low else 22):
+            age=(distance/67+k*.618034)%1
+            px=x+5+age*(45+9*(k%6))
+            py=contact+age*4-(7+5*(k%5))*4*age*(1-age)
+            c.set_source_rgba(.52,.67,1,.62*(1-age)**2)
+            c.set_line_width(.65+.34*(k%3));c.move_to(px,py)
+            c.rel_line_to(1+age*4,(age-.5)*3);c.stroke()
+    for k in range(8 if low else 23):
+        depth=(k*.382)%1
+        px=760+(k*179.3+distance*(.95+.55*depth))%546
+        py=806+depth*34+(px-1000)*.019
+        size=14+34*depth
+        c.set_source_rgba(*rgb(('62ceff','e155ff','8679ff')[k%3]),.28*sin(pi*(px-760)/546))
+        c.set_line_width(.6+depth);c.move_to(px,py);c.rel_line_to(size,size*.032);c.stroke()
+    # Passing lights move across real body contours, leaving the silhouette intact.
+    c.save()
+    c.move_to(890,732);c.line_to(1010,693);c.line_to(1100,690)
+    c.line_to(984,715);c.line_to(965,753);c.line_to(908,757);c.close_path();c.clip()
+    p=850+distance%340
+    g=cairo.LinearGradient(p,680,p+43,694)
+    for pos,alpha in [(0,0),(.58,.17),(.64,.39),(.69,.14),(1,0)]:
+        g.add_color_stop_rgba(pos,.24,.76,1,alpha)
+    c.set_source(g);c.paint();c.restore()
+    for x in (1107,1153,1267):
+        glow(c,x,711,21,'ff1bef',.29+.14*sin(t*3+x))
+    c.restore()

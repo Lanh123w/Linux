@@ -1,6 +1,5 @@
 """Manage Cinnamon panel state independently of the renderer."""
 import runtime,input_mode
-import cairo,tempfile
 import os, sys, signal, subprocess, fcntl, json, time
 from pathlib import Path
 from gi.repository import Gio
@@ -75,44 +74,29 @@ signals=[]
 keyboard=input_mode.Keyboard()
 game=runtime.Game(state)
 art=runtime.ScreenArt(root,wallpaper)
-def pixel_buffer():
-    try:return os.fdopen(os.memfd_create('nova-city'),'w+b')
-    except (AttributeError,OSError):return tempfile.TemporaryFile()
-
-def share_wallpaper(file):
-    # Pass one anonymous RGB surface to all renderers, without a persistent cache.
-    surface=cairo.ImageSurface.create_from_png(str(root/'city.png'))
-    if surface.get_format()!=cairo.FORMAT_RGB24:
-        flat=cairo.ImageSurface(cairo.FORMAT_RGB24,surface.get_width(),surface.get_height())
-        ctx=cairo.Context(flat)
-        ctx.set_source_surface(surface);ctx.paint()
-        surface=flat
-    file.write(surface.get_data())
-    file.flush()
-    return f'{file.fileno()},{surface.get_width()},{surface.get_height()}'
-
-with open(state/'renderer.log','w') as log, pixel_buffer() as pixels:
+with open(state/'renderer.log','w') as log:
     try:
-        shared=share_wallpaper(pixels)
         try:preferred=json.loads((Path.home()/'.config/nova-os/settings.json').read_text()).get('primary_output')
         except (OSError,ValueError):preferred=None
         monitors=[display.get_monitor(i) for i in range(display.get_n_monitors())]
         main=next((m for m in monitors if preferred and m.get_model()==preferred),
                   display.get_primary_monitor() or monitors[0])
         main_rect=main.get_geometry()
-        seen=set()
-        for i in range(display.get_n_monitors()):
-            rect=display.get_monitor(i).get_geometry()
-            if (rect.x,rect.y) in seen:continue
-            seen.add((rect.x,rect.y))
+        # One GTK loop and one wallpaper surface for every physical display.
+        outputs={}
+        for i,m in enumerate(monitors):
+            rect=m.get_geometry()
+            outputs.setdefault((rect.x,rect.y),i)
+        primary=outputs.pop((main_rect.x,main_rect.y))
+        indices=[primary,*outputs.values()]
+        for i in indices:
             ready=state/f'ready-{i}'
             ready.unlink(missing_ok=True)
             signals.append(ready)
-            env=dict(os.environ,NOVA_PIXELS=shared,NOVA_READY=str(ready),NOVA_MONITOR=str(i))
-            args=[sys.executable,'-B',str(root/'nova.py'),'--shell']
-            if (rect.x,rect.y)!=(main_rect.x,main_rect.y):args.append('--wallpaper')
-            children.append(subprocess.Popen(args,env=env,pass_fds=(pixels.fileno(),),stdout=log,stderr=log))
-        pixels.close()
+        env=dict(os.environ,NOVA_MONITOR=str(primary),NOVA_READY=str(signals[0]),
+                 NOVA_SECONDARY=json.dumps([(i,str(f)) for i,f in zip(indices[1:],signals[1:])]))
+        args=[sys.executable,'-B',str(root/'nova.py'),'--shell']
+        children.append(subprocess.Popen(args,env=env,stdout=log,stderr=log))
         deadline=time.monotonic()+15
         while not all(f.exists() for f in signals) and all(c.poll() is None for c in children) and time.monotonic()<deadline:time.sleep(.1)
         if not children or not all(f.exists() for f in signals):sys.exit('Không thể mở đủ màn hình NOVA')

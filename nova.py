@@ -12,17 +12,10 @@ from gi.repository import Gtk,Gdk,GdkPixbuf,Gio,GLib,Wnck
 from system_info import data as d,history,start
 from math import pi,sin,cos
 root=Path(__file__).resolve().parent
-def wallpaper():
-    shared=os.environ.pop('NOVA_PIXELS',None)
-    if not shared:return cairo.ImageSurface.create_from_png(str(root/'city.png'))
-    import mmap
-    fd,w,h=map(int,shared.split(','))
-    try:
-        pixels=mmap.mmap(fd,0,access=mmap.ACCESS_COPY)
-    finally:os.close(fd)
-    return cairo.ImageSurface.create_for_data(pixels,cairo.FORMAT_RGB24,w,h)
-
-background_surface=wallpaper()
+# Each output has its own widget state, but uses the same decoded pixels.
+if 'background_surface' not in globals():
+    background_surface=cairo.ImageSurface.create_from_png(str(root/'city.png'))
+ready_path=globals().get('ready_path',os.environ.get('NOVA_READY'))
 cyan='48ddff'; violet='af53ff'; white='f4f6ff'; muted='b4bfe4'
 icons={}; apps=[]; dock=[]; hits=[]
 idx=0; offset=0; reveal=0; quick=False; light=False; query=''; hover=(-1,-1)
@@ -30,7 +23,7 @@ screen=Wnck.Screen.get_default()
 screen.force_update()
 import aurora,connections,effects,runtime,input_mode
 from system_info import value
-secondary='--wallpaper' in sys.argv
+secondary=globals().get('secondary',False) or '--wallpaper' in sys.argv
 devices=connections.Devices()
 external_display=None if secondary else effects.Brightness()
 core=aurora.Core()
@@ -339,7 +332,10 @@ def draw(widget,ctx):
         box(0,0,W,35,0,'030720',.96)
         panel_brand(c)
         return
-    hits.clear()
+    # Wheel-only repaints must preserve the desktop hit map.
+    car_only=(not secondary and regions_initialized and widget is globals().get('window')
+              and x1>535 and x2<920 and y1>H*.68 and y2<H-70)
+    if not car_only:hits.clear()
     if secondary:
         if widget is layers.get('wheel') and reveal:wheel()
         return
@@ -348,7 +344,11 @@ def draw(widget,ctx):
         live=config.get('live',True) and not gaming
         t=time.monotonic() if live else 0
         mouse=(max(-1,min(1,hover[0]/600-1)),max(-1,min(1,hover[1]/H*2-1))) if live else (0,0)
-        if live:aurora.sky(c,H,t,now.hour+now.minute/60,mouse,on_battery)
+        if live:
+            aurora.sky(c,H,t,now.hour+now.minute/60,mouse,on_battery)
+            if x2>545 and x1<938 and y2>H*.69 and y1<H*.90:
+                aurora.drive(c,H,t,on_battery)
+        if car_only:return
         if x1<910 and x2>734 and y1<H*.475+88 and y2>H*.475-88:
             core.paint(c,822,H*.475,t,d,has_gmax and d.get('profile')=='performance',mouse)
     active=screen.get_active_workspace()
@@ -1000,7 +1000,8 @@ def tick():
         layers['dock'].queue_draw()
     return True
 display=Gdk.Display.get_default()
-monitor=display.get_monitor(int(os.environ['NOVA_MONITOR'])) if 'NOVA_MONITOR' in os.environ else display.get_primary_monitor()
+output_index=globals().get('output_index',os.environ.get('NOVA_MONITOR'))
+monitor=display.get_monitor(int(output_index)) if output_index is not None else display.get_primary_monitor()
 geo=monitor.get_geometry()
 pointer=display.get_default_seat().get_pointer()
 width,height=geo.width,geo.height
@@ -1128,16 +1129,16 @@ if not secondary:
     layers['top'].show()
 def reserve():
     if secondary:
-        if window.get_mapped() and os.environ.get('NOVA_READY'):
-            Path(os.environ['NOVA_READY']).touch()
+        if window.get_mapped() and ready_path:
+            Path(ready_path).touch()
         return False
     conn=xd.Display()
     top=conn.create_resource_object('window',layers['top'].get_window().get_xid())
     if geo.y==0:
         top.change_property(conn.intern_atom('_NET_WM_STRUT_PARTIAL'),Xatom.CARDINAL,32,[0,0,round(35*scale),0,0,0,0,0,geo.x,geo.x+width-1,0,0])
     conn.sync();conn.close()
-    if regions.get(window) and regions.get(layers['top']) and os.environ.get('NOVA_READY'):
-        Path(os.environ['NOVA_READY']).touch()
+    if regions.get(window) and regions.get(layers['top']) and ready_path:
+        Path(ready_path).touch()
     return False
 def reconfigure(*args):
     if '--shell' in sys.argv:
@@ -1198,6 +1199,13 @@ def night_sky():
     if quick:layers['quick'].queue_draw()
     return True
 if not secondary:GLib.timeout_add(40,night_sky)
+def car_frame():
+    if not (gaming or animation.locked or covered or on_battery) and config.get('live',True):
+        # GTK invalidation uses widget pixels, not desktop coordinates.
+        y=height*654/941+geo.y-window.get_position()[1]
+        window.queue_draw_area(int(width*760/1672),int(y),math.ceil(width*519/1672)+1,math.ceil(height*184/941)+1)
+    return True
+if not secondary:GLib.timeout_add(40,car_frame)
 last_logo=0
 def orbit_frame():
     global last_logo
@@ -1245,4 +1253,21 @@ def periodic():
         return True
     return refresh()
 GLib.timeout_add_seconds(1,periodic)
-Gtk.main()
+
+def attach_outputs():
+    import importlib.util
+    outputs=[]
+    for index,path in json.loads(os.environ.get('NOVA_SECONDARY','[]')):
+        spec=importlib.util.spec_from_file_location(f'nova_output_{index}',__file__)
+        view=importlib.util.module_from_spec(spec)
+        view.output_index=index
+        view.ready_path=path
+        view.secondary=True
+        view.background_surface=background_surface
+        spec.loader.exec_module(view)
+        outputs.append(view)
+    return outputs
+
+if __name__=='__main__':
+    other_outputs=attach_outputs() if '--shell' in sys.argv else []
+    Gtk.main()
