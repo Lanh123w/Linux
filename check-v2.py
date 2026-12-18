@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory() as tmp:
     class Geometry:
         width,height=1920,1080
     screen=Screen()
-    anim=effects.Motion(Geometry(),GdkPixbuf.Pixbuf.new_from_file('city.png'),screen)
+    anim=effects.Motion(Geometry(),cairo.ImageSurface.create_from_png('city.png'),screen)
     names=[]
     def render(fn,duration):
         names.append(fn.__name__)

@@ -12,7 +12,17 @@ from gi.repository import Gtk,Gdk,GdkPixbuf,Gio,GLib,Wnck
 from system_info import data as d,history,start
 from math import pi,sin,cos
 root=Path(__file__).resolve().parent
-bg=GdkPixbuf.Pixbuf.new_from_file(str(root/'city.png'))
+def wallpaper():
+    shared=os.environ.pop('NOVA_PIXELS',None)
+    if not shared:return cairo.ImageSurface.create_from_png(str(root/'city.png'))
+    import mmap
+    fd,w,h=map(int,shared.split(','))
+    try:
+        pixels=mmap.mmap(fd,0,access=mmap.ACCESS_COPY)
+    finally:os.close(fd)
+    return cairo.ImageSurface.create_for_data(pixels,cairo.FORMAT_RGB24,w,h)
+
+background_surface=wallpaper()
 cyan='48ddff'; violet='af53ff'; white='f4f6ff'; muted='b4bfe4'
 icons={}; apps=[]; dock=[]; hits=[]
 idx=0; offset=0; reveal=0; quick=False; light=False; query=''; hover=(-1,-1)
@@ -24,10 +34,7 @@ devices=connections.Devices()
 external_display=effects.Brightness()
 core=aurora.Core()
 popup_frost=None
-frost=aurora.glass(root/'city.png')
-background_surface=cairo.ImageSurface(cairo.FORMAT_RGB24,bg.get_width(),bg.get_height())
-painter=cairo.Context(background_surface)
-Gdk.cairo_set_source_pixbuf(painter,bg,0,0);painter.paint();del painter
+frost=aurora.glass(background_surface)
 gaming=on_battery=covered=False
 trail=[];wheel_apps=[];grabbed=None
 thumb=None;thumb_name=None;thumb_since=0
@@ -238,6 +245,7 @@ def arc(x,y,r,start,end,col,w=2,alpha=1):
 def icon(app,x,y,size):
     key=(str(app) if isinstance(app,str) else app.get_id(),size)
     if key not in icons:
+        if len(icons)>=80:icons.pop(next(iter(icons)))
         theme=Gtk.IconTheme.get_default()
         try:
             info=theme.lookup_icon(app,size,Gtk.IconLookupFlags.FORCE_SIZE) if isinstance(app,str) else theme.lookup_by_gicon(app.get_icon(),size,Gtk.IconLookupFlags.FORCE_SIZE)
@@ -289,17 +297,29 @@ def settings():
 def mode():
     global light
     light=not light;save();refresh()
+def panel_brand(ctx):
+    aurora.panel_logo(ctx,0 if gaming else time.monotonic(),light,
+                      0<=hover[0]<125 and 0<=hover[1]<35,violet)
+
 def draw(widget,ctx):
     global c,W,H
     global hits
-    c=ctx;hits=regions.setdefault(widget,[]);hits.clear()
+    c=ctx;hits=regions.setdefault(widget,[]);regions_initialized=bool(hits)
     W=1200;H=height*1200/width
     c.scale(width/W,width/W)
     x1,y1,x2,y2=c.clip_extents()
     if widget in layers.values():
         c.set_operator(cairo.OPERATOR_CLEAR);c.paint();c.set_operator(cairo.OPERATOR_OVER)
     else:
-        c.save();c.scale(1/scale,1/scale);c.set_source_surface(background_surface);c.paint();c.restore()
+        c.save();c.scale(W/background_surface.get_width(),H/background_surface.get_height())
+        c.set_source_surface(background_surface)
+        c.get_source().set_extend(cairo.EXTEND_PAD)
+        c.paint();c.restore()
+    if widget is not None and widget is layers.get('top') and x2<=131 and regions_initialized:
+        box(0,0,W,35,0,'030720',.96)
+        panel_brand(c)
+        return
+    hits.clear()
     now=datetime.datetime.now()
     if widget not in layers.values():
         live=config.get('live',True) and not gaming
@@ -311,7 +331,8 @@ def draw(widget,ctx):
     active=screen.get_active_workspace()
     n=active.get_number() if active else 0
     box(0,0,W,35,0,'030720',.96)
-    box(17,6,23,23,11,'5213bd',1,violet);txt(22,23,'N',15,white,True);txt(46,22,'NOVA',14,white,True);txt(94,22,'OS',14,violet,True)
+    if y1<35 and x1<130:
+        panel_brand(c)
     line([(135,9),(135,27)],violet,2);txt(155,22,'Workspace  '+str(n+1)+'   ⌄',11)
     txt(303,22,'▤   Cửa sổ',11,muted)
     hit(286,0,115,35,overview)
@@ -958,11 +979,6 @@ def activate(app):
     launch(app)
 if '--preview' in sys.argv:width,height=1600,900
 scale=width/1200
-native_bg=cairo.ImageSurface(cairo.FORMAT_RGB24,width,height)
-bgctx=cairo.Context(native_bg)
-bgctx.scale(width/bg.get_width(),height/bg.get_height())
-bgctx.set_source_surface(background_surface);bgctx.paint()
-background_surface=native_bg;del bgctx
 if '--preview' in sys.argv:
     quick=True;reveal=1
     start();time.sleep(4)
@@ -1026,7 +1042,7 @@ def reconfigure(*args):
     Gtk.main_quit()
 window.get_screen().connect('monitors-changed',reconfigure)
 start()
-animation=effects.Motion(geo,bg,screen)
+animation=effects.Motion(geo,background_surface,screen)
 playing_file=Path(os.environ.get('XDG_STATE_HOME',Path.home()/'.local/state'))/'nova-os'/('playing-'+str(os.getpid()))
 if '--shell' in sys.argv:
     screen.connect('active-workspace-changed',animation.switch)
@@ -1078,6 +1094,15 @@ def night_sky():
     if quick:layers['quick'].queue_draw()
     return True
 GLib.timeout_add(40,night_sky)
+last_logo=0
+def orbit_frame():
+    global last_logo
+    now=time.monotonic()
+    if not gaming and not animation.locked and now-last_logo>=(.115 if on_battery else .035):
+        last_logo=now
+        layers['top'].queue_draw_area(0,0,math.ceil(130*scale),math.ceil(35*scale))
+    return True
+GLib.timeout_add(40,orbit_frame)
 def wave_frame():
     if d.get('playing') and not gaming and not animation.locked and (quick or not covered):
         window.queue_draw_area(int(997*scale),int((max(37,min(108,H-570))+306)*scale),int(117*scale),int(18*scale))

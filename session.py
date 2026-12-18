@@ -1,5 +1,6 @@
 """Manage Cinnamon panel state independently of the renderer."""
 import runtime,input_mode
+import cairo,tempfile
 import os, sys, signal, subprocess, fcntl, json, time
 from pathlib import Path
 from gi.repository import Gio
@@ -74,8 +75,25 @@ signals=[]
 keyboard=input_mode.Keyboard()
 game=runtime.Game(state)
 art=runtime.ScreenArt(root,wallpaper)
-with open(state/'renderer.log','w') as log:
+def pixel_buffer():
+    try:return os.fdopen(os.memfd_create('nova-city'),'w+b')
+    except (AttributeError,OSError):return tempfile.TemporaryFile()
+
+def share_wallpaper(file):
+    # Pass one anonymous RGB surface to all renderers, without a persistent cache.
+    surface=cairo.ImageSurface.create_from_png(str(root/'city.png'))
+    if surface.get_format()!=cairo.FORMAT_RGB24:
+        flat=cairo.ImageSurface(cairo.FORMAT_RGB24,surface.get_width(),surface.get_height())
+        ctx=cairo.Context(flat)
+        ctx.set_source_surface(surface);ctx.paint()
+        surface=flat
+    file.write(surface.get_data())
+    file.flush()
+    return f'{file.fileno()},{surface.get_width()},{surface.get_height()}'
+
+with open(state/'renderer.log','w') as log, pixel_buffer() as pixels:
     try:
+        shared=share_wallpaper(pixels)
         seen=set()
         for i in range(display.get_n_monitors()):
             rect=display.get_monitor(i).get_geometry()
@@ -84,8 +102,9 @@ with open(state/'renderer.log','w') as log:
             ready=state/f'ready-{i}'
             ready.unlink(missing_ok=True)
             signals.append(ready)
-            env=dict(os.environ,NOVA_READY=str(ready),NOVA_MONITOR=str(i))
-            children.append(subprocess.Popen([sys.executable,'-B',str(root/'nova.py'),'--shell'],env=env,stdout=log,stderr=log))
+            env=dict(os.environ,NOVA_PIXELS=shared,NOVA_READY=str(ready),NOVA_MONITOR=str(i))
+            children.append(subprocess.Popen([sys.executable,'-B',str(root/'nova.py'),'--shell'],env=env,pass_fds=(pixels.fileno(),),stdout=log,stderr=log))
+        pixels.close()
         deadline=time.monotonic()+15
         while not all(f.exists() for f in signals) and all(c.poll() is None for c in children) and time.monotonic()<deadline:time.sleep(.1)
         if not children or not all(f.exists() for f in signals):sys.exit('Không thể mở đủ màn hình NOVA')

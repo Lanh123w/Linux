@@ -121,7 +121,7 @@ Nếu chỉ cài tiện ích riêng, chạy `/usr/bin/python3 register-chrome.py
 
 ### Phím tắt
 
-- Super + Shift + S chọn vùng, lưu ảnh PNG trong thư mục Ảnh/NOVA.
+- Super + Shift + S chọn vùng, lưu ảnh PNG trong thư mục Ảnh/NOVA. Nếu trùng phím mở bảng âm thanh Cinnamon, bộ cài chuyển phím mở bảng âm thanh sang Super + Shift + F12.
 - Super + Shift + R bắt đầu quay màn hình có con trỏ. Bấm lại để kết thúc và ghi WebM trong thư mục Video/NOVA. Chỉ ghi hình, không ghi âm. Đèn REC hiện trên thanh trên khi quay.
 - Print chụp toàn màn hình, Alt + Print chụp cửa sổ theo cấu hình Cinnamon hiện có.
 - Super là phím logo Windows. Hai tổ hợp Super mới hoạt động cả trong Cinnamon. Để cài lại, chạy `/usr/bin/python3 shortcuts.py`. Gỡ bằng `/usr/bin/python3 shortcuts.py --remove`.

@@ -115,7 +115,7 @@ class Motion:
     def face(self,ws):
         s=cairo.ImageSurface(cairo.FORMAT_RGB24,960,540);c=cairo.Context(s)
         c.save();c.scale(960/self.bg.get_width(),540/self.bg.get_height())
-        Gdk.cairo_set_source_pixbuf(c,self.bg,0,0);c.paint();c.restore()
+        c.set_source_surface(self.bg);c.paint();c.restore()
         g=self.geo
         c.scale(960/g.width,540/g.height)
         remaining=3

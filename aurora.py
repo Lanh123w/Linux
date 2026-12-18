@@ -13,13 +13,18 @@ def glow(c,x,y,r,col,alpha):
     p.add_color_stop_rgba(1,*rgb(col),0)
     c.set_source(p);c.rectangle(x-r,y-r,r*2,r*2);c.fill()
 
-def glass(path):
-    with Image.open(path) as im:
-        small=im.convert('RGB').resize((400,225)).filter(ImageFilter.GaussianBlur(5))
-        surface=cairo.ImageSurface(cairo.FORMAT_RGB24,400,225)
-        surface.get_data()[:]=small.tobytes('raw','BGRX')
-        surface.mark_dirty()
-        return surface
+def glass(bg):
+    # Blur only a reduced copy. Avoid decoding the full PNG again in Pillow.
+    surface=cairo.ImageSurface(cairo.FORMAT_RGB24,400,225)
+    ctx=cairo.Context(surface)
+    ctx.scale(400/bg.get_width(),225/bg.get_height())
+    ctx.set_source_surface(bg)
+    ctx.get_source().set_filter(cairo.FILTER_BEST)
+    ctx.paint()
+    small=Image.frombytes('RGB',(400,225),bytes(surface.get_data()),'raw','BGRX')
+    surface.get_data()[:]=small.filter(ImageFilter.GaussianBlur(5)).tobytes('raw','BGRX')
+    surface.mark_dirty()
+    return surface
 
 def tint(cover):
     if cover is None:return '343979'
@@ -112,3 +117,65 @@ def turbine(c,x,y,rpm,col,t):
     for j in range(6):
         c.rotate(pi/3);c.move_to(0,0);c.curve_to(2,-2,4,-3,6,0);c.line_to(5,2);c.close_path();c.fill()
     c.restore()
+
+def panel_logo(c,t,light=False,hover=False,accent='bd59ff'):
+    """Orbital monogram and a hand-lettered wordmark in 125 x 35 panel units."""
+    c.save()
+    c.rectangle(1,0,124,35);c.clip()
+    phase=2*pi*(t%4)/4
+    ice='0069cc' if light else '40eaff'
+    purple='7519ce' if light else accent
+    ink='111c4c' if light else 'eefaff'
+    def gradient(x,y,u,v,*colors):
+        g=cairo.LinearGradient(x,y,u,v)
+        for i,col in enumerate(colors):g.add_color_stop_rgb(i/(len(colors)-1),*rgb(col))
+        return g
+    c.translate(24,17.5)
+    glow(c,0,0,20,purple,.56 if hover else .32)
+    c.save();c.rotate(-.55+.15*sin(phase))
+    c.scale(1,.67+.09*cos(phase))
+    c.set_line_cap(cairo.LINE_CAP_ROUND)
+    for i,col in enumerate((ice,purple)):
+        a=phase+i*pi
+        c.set_source_rgba(*rgb(col),.42);c.set_line_width(.85)
+        c.arc(0,0,15,a-pi+.12,a);c.stroke()
+        for j in range(14):
+            b=a-j*.112
+            c.set_source_rgba(*rgb(col),1-j/15)
+            c.set_line_width(1.65-.07*j)
+            c.arc(0,0,15,b-.115,b);c.stroke()
+        x,y=15*cos(a),15*sin(a)
+        glow(c,x,y,6,col,.95)
+        c.set_source_rgb(*rgb(ink));c.arc(x,y,1.36,0,2*pi);c.fill()
+    c.restore()
+    c.scale(1+.048*sin(2*phase)+.09*hover,1+.09*hover)
+    c.move_to(-8,6.6);c.line_to(-5.3,-6.6);c.line_to(2.5,2)
+    c.line_to(4.4,-6.6);c.line_to(8,-6.6);c.line_to(5.1,6.6)
+    c.line_to(2.6,6.6);c.line_to(-3.3,0);c.line_to(-4.7,6.6);c.close_path()
+    c.set_source(gradient(-6,-6,6,5,ice,ink,purple));c.fill()
+    c.restore()
+    c.save();c.translate(47,12.5);c.transform(cairo.Matrix(1,0,-.17,1,0,0))
+    c.set_line_width(2.25);c.set_line_join(cairo.LINE_JOIN_ROUND)
+    def oval(x):
+        c.new_sub_path()
+        for i,(u,v) in enumerate([(x+7.7,2.3),(x+7.7,7.7),(x+2.3,7.7),(x+2.3,2.3)]):
+            c.arc(u,v,2.3,(i-1)*pi/2,i*pi/2)
+        c.close_path()
+    c.move_to(0,10.8);c.line_to(0,0);c.line_to(10,10);c.line_to(10,-.8)
+    oval(14)
+    c.move_to(27,-.3);c.line_to(32.5,10);c.line_to(38,-.3)
+    c.move_to(38,10.4);c.line_to(44,0);c.line_to(50,10.4)
+    c.move_to(42,7);c.line_to(48,7)
+    c.set_source(gradient(0,0,0,11,ink,ink,'304a88' if light else 'a7bdfa'));c.stroke()
+    oval(56)
+    c.move_to(80,0);c.line_to(72.5,0);c.curve_to(69,0,69,5,72.5,5)
+    c.line_to(77.5,5);c.curve_to(81,5,81,10,77.5,10);c.line_to(69.8,10)
+    c.set_source(gradient(56,0,80,10,ice,purple,'aa14b9' if light else 'ff76ef'));c.stroke()
+    c.restore()
+    # A narrow specular highlight crosses the lettering once per orbit.
+    pos=(t%4)/4
+    if .18<pos<.73:
+        x=42+(pos-.18)*163
+        glow(c,x,17,9,ice,.34*sin((pos-.18)*pi/.55))
+        y=12.5+10*((x-42)/90)
+        glow(c,x,y,3,ink,.68)
