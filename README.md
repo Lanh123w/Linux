@@ -48,6 +48,7 @@ Bản xem trước mô phỏng 90 khung hình. Plymouth điều khiển tốc đ
 | Dock | Kéo thả sắp xếp, tối đa 11 ứng dụng. Khi cửa sổ che desktop, rê sát mép dưới để gọi dock. |
 | Quick Settings | Ghim bên phải nền. Khi dùng ứng dụng, bấm cụm trạng thái để mở bảng nổi. Bấm lại để đóng. Bấm chuông để xem thông báo. |
 | Quạt tản nhiệt | Êm, Cân bằng, Hiệu năng dùng power-profiles-daemon. Trên Dell G15 đã thử, các chế độ tương ứng quiet, balanced và performance. Êm đồng thời bật tiết kiệm pin. Firmware điều chỉnh RPM theo nhiệt độ. |
+| G MAX | Trên Dell G15 hỗ trợ Game Shift qua alienware-wmi, nút đỏ báo Hiệu năng đang bật. Bấm để chuyển giữa Hiệu năng và mức Êm hoặc Cân bằng gần nhất. Khi chưa có lịch sử, tắt G MAX trở về Cân bằng. Dùng quyền sẵn có của power-profiles-daemon, không cài quy tắc sudo. |
 | Kính sáng / Kính tối | Đổi bảng màu NOVA trên cả hai màn hình. Tùy chọn được lưu sau khi thoát. |
 | NOVA hoặc bánh răng | Bốn bảng màu, tốc độ bung launcher và ánh sáng theo giờ kèm sao băng. Lưu chung cả hai màn hình. |
 | Im lặng | Bật/tắt hiển thị thông báo Cinnamon. Lịch sử tối đa 50 mục trên mỗi màn hình trong RAM, đọc qua D-Bus Notify. Đánh dấu và xóa riêng từng màn hình. |

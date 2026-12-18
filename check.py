@@ -93,6 +93,8 @@ assert d['nums'][1] is None or 0<=d['nums'][1]<=100
 print('GPU',d['gpu_label'],d['nums'][1],d.get('discrete'))
 # Verify system control routing without changing network or power states.
 commands=[]
+has_gmax=True
+fan_control=lambda key:commands.append(('powerprofilesctl','set',key))
 run=lambda *args:commands.append(args)
 settings()
 settings()
@@ -129,3 +131,7 @@ for i,profile in enumerate(['power-saver','balanced','performance']):
     tap(window,973+82*i,base+400)
     assert commands[-1]==('powerprofilesctl','set',profile)
 print('PASS fan profile routes')
+
+tap(window,1012,base+374)
+assert commands[-1]==('powerprofilesctl','set','g-max')
+print('PASS G MAX')

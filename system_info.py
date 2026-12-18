@@ -194,3 +194,33 @@ def waveform():
             bars=collections.deque([0.0]*32,maxlen=32)
             data['wave']=tuple(bars)
             time.sleep(.4)
+
+# On Dell G15 the Alienware WMI driver maps performance to Game Shift.
+def game_shift_supported():
+    return (value('/sys/class/dmi/id/product_name').startswith('Dell G15')
+            and any(value(str(f))=='alienware-wmi' for f in Path('/sys/class/platform-profile').glob('*/name'))
+            and 'performance' in value('/sys/firmware/acpi/platform_profile_choices').split())
+
+def change_profile(request):
+    """Serialize both displays and keep the last non-G profile for this login."""
+    import fcntl
+    normal=('balanced','power-saver')
+    runtime=Path(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'))
+    with (runtime/'nova-fan-profile').open('a+') as state:
+        fcntl.flock(state,fcntl.LOCK_EX)
+        current=read('powerprofilesctl','get')
+        if current not in (*normal,'performance'):raise RuntimeError('Không đọc được chế độ quạt')
+        state.seek(0)
+        previous=state.read().strip()
+        if request=='g-max':
+            if not game_shift_supported():raise RuntimeError('Máy không hỗ trợ Game Shift')
+            request=(previous if previous in normal else 'balanced') if current=='performance' else 'performance'
+        if request not in (*normal,'performance'):raise ValueError(request)
+        if request!=current:
+            subprocess.run(['powerprofilesctl','set',request],check=True,timeout=5)
+            if read('powerprofilesctl','get')!=request:raise RuntimeError('Không đổi được chế độ quạt')
+            state.seek(0);state.truncate()
+            state.write(current if request=='performance' else request)
+            state.flush()
+        data.update(profile=request,save=request=='power-saver')
+        return request

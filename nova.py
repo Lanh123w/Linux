@@ -2,7 +2,8 @@ import os,json
 from inbox import Inbox
 inbox=Inbox()
 flight=None
-from system_info import player,power,brightness
+from system_info import player,power,brightness,game_shift_supported,change_profile
+has_gmax=game_shift_supported()
 import gi, cairo, sys, math, time, datetime, subprocess, shutil, threading
 from pathlib import Path
 gi.require_version('Gtk','3.0')
@@ -406,6 +407,14 @@ def confirm_power(action):
     Gtk.StyleContext.remove_provider_for_screen(screen,style)
     if result==Gtk.ResponseType.OK:send_power(action)
 
+def fan_control(request):
+    def worker():
+        try:change_profile(request)
+        except (RuntimeError,subprocess.SubprocessError,OSError):
+            GLib.idle_add(message,'Không đổi được chế độ quạt')
+        GLib.idle_add(refresh_once)
+    threading.Thread(target=worker,daemon=True).start()
+
 def panel():
     c.save();y=max(37,min(108,H-570));c.translate(920,y)
     box(0,0,270,514,17,alpha=.95)
@@ -430,7 +439,7 @@ def panel():
             x=48+min(v,100)*1.72;line([(48,b),(x,b)],'425eff',5);box(x-6,b-6,12,12,6,white,1,violet)
         txt(228,b+4,str(v)+'%' if v!=None else '—',11)
         hit(968,y+b-15,172,30,key)
-    for i,(name,fn) in enumerate([('Thông báo'+(' · '+str(inbox.unread) if inbox.unread else ''),notifications),('Pin tiết kiệm' if not d.get('save') else '✓ Tiết kiệm',lambda:run('powerprofilesctl','set','balanced' if d.get('save') else 'power-saver'))]):
+    for i,(name,fn) in enumerate([('Thông báo'+(' · '+str(inbox.unread) if inbox.unread else ''),notifications),('Pin tiết kiệm' if not d.get('save') else '✓ Tiết kiệm',lambda:fan_control('balanced' if d.get('save') else 'power-saver'))]):
         box(14+124*i,216,117,39,10,'20274c');txt(72+124*i,240,name,12,white,False,True);hit(934+124*i,y+216,117,39,fn)
     box(14,265,242,97)
     c.save();c.translate(0,-3)
@@ -456,14 +465,19 @@ def panel():
         hit(1000+52*i,y+302,46,25,lambda cmd=cmd:media(cmd))
     hit(941,y+269,56,56,show_media)
     draw_timeline()
-    txt(15,379,'Quạt tản nhiệt',10,muted,True)
+    txt(15,379,'Quạt' if has_gmax else 'Quạt tản nhiệt',10,muted,True)
+    if has_gmax:
+        active=d.get('profile')=='performance'
+        box(51,365,83,18,8,'b02d50' if active else '251d50',1,'ff7496' if active else violet)
+        txt(92,378,'● G MAX' if active else 'G MAX',10,'ffffff' if active else white,True,True)
+        hit(971,y+364,83,21,lambda:fan_control('g-max'))
     txt(144,379,' / '.join(d.get('fans',[]))+' RPM' if d.get('fans') else '',9,muted,False,False,106)
     for i,(key,label) in enumerate([('power-saver','Êm'),('balanced','Cân bằng'),('performance','Hiệu năng')]):
         x=14+i*82
         selected=d.get('profile')==key
         box(x,386,78,28,9,'145cff' if selected else '1b2447',.97,cyan if selected else '474f80')
         txt(x+39,404,label,11,white,selected,True)
-        hit(920+x,y+386,78,28,lambda k=key:run('powerprofilesctl','set',k))
+        hit(920+x,y+386,78,28,lambda k=key:fan_control(k))
     c.save();c.translate(0,52)
     for i,(action,label,tint) in enumerate(power_items):
         x=14+i*82
