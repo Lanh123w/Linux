@@ -14,7 +14,7 @@ root=Path(__file__).resolve().parent
 bg=GdkPixbuf.Pixbuf.new_from_file(str(root/'city.png'))
 cyan='48ddff'; violet='af53ff'; white='f4f6ff'; muted='b4bfe4'
 icons={}; apps=[]; dock=[]; hits=[]
-idx=0; offset=0; reveal=0; quick=False; light=False; query=''; note='NOVA OS đã sẵn sàng'; hover=(-1,-1)
+idx=0; offset=0; reveal=0; quick=False; light=False; query=''; hover=(-1,-1)
 screen=Wnck.Screen.get_default()
 screen.force_update()
 prefs=Path.home()/'.config/nova-os/settings.json'
@@ -153,7 +153,11 @@ def box(x,y,w,h,r=12,col=None,alpha=.86,edge='5664a1'):
     c.new_path()
     for i,(a,b) in enumerate([(x+w-r,y+r),(x+w-r,y+h-r),(x+r,y+h-r),(x+r,y+r)]):
         c.arc(a,b,r,(i-1)*pi/2,i*pi/2)
-    c.close_path();color(col or ('344374' if light else '090f2c'),alpha);c.fill_preserve()
+    if light:
+        col={None:'f3f7ff','030720':'eef3ff','101639':'e8efff','1b2447':'dbe6fa','251d50':'d8d4ff','20274c':'dce5fa','182348':'dce5fa','242b50':'cdd9ef','111535':'e3ebff','631ab3':'afadff','145cff':'9bcaff','2539a7':'c8dfff','5213bd':'b9acff'}.get(col,col)
+        edge='7889b2' if edge=='5664a1' else edge
+        alpha=max(.92,alpha) if alpha>.6 else alpha
+    c.close_path();color(col or '090f2c',alpha);c.fill_preserve()
     color(edge,.55);c.set_line_width(.85);c.stroke()
 def txt(x,y,s,size=12,col=white,bold=False,center=False,limit=999):
     c.select_font_face('DejaVu Sans',0,int(bold));c.set_font_size(size)
@@ -161,6 +165,8 @@ def txt(x,y,s,size=12,col=white,bold=False,center=False,limit=999):
     if c.text_extents(s).width>limit:
         while s and c.text_extents(s+'…').width>limit:s=s[:-1]
         s+='…'
+    if light:
+        col={white:'101d3b',muted:'455879',cyan:'005693',violet:'6227ac','78deff':'04589b','c5a6ff':'58239a','ff899f':'ab143a','ffc34d':'ad5600'}.get(col,col)
     color(col);c.move_to(x-c.text_extents(s).x_advance/2 if center else x,y);c.show_text(s)
 def arc(x,y,r,start,end,col,w=2,alpha=1):
     c.new_path();c.arc(x,y,r,start,end);color(col,alpha);c.set_line_width(w);c.stroke()
@@ -175,8 +181,7 @@ def icon(app,x,y,size):
     p=icons[key];c.save();c.translate(x-size/2,y-size/2);c.scale(size/p.get_width(),size/p.get_height());Gdk.cairo_set_source_pixbuf(c,p,0,0);c.paint();c.restore()
 def hit(x,y,w,h,fn): hits.append((x,y,w,h,fn))
 def message(s):
-    global note
-    note=s
+    subprocess.Popen(['notify-send','-t','2500','NOVA',s])
     return False
 def run(*args):
     def worker():
@@ -185,7 +190,7 @@ def run(*args):
     threading.Thread(target=worker,daemon=True).start()
 def launch(a):
     close_menu()
-    try:a.launch([],None);message('Đã mở '+a.get_display_name())
+    try:a.launch([],None)
     except GLib.Error:message('Không mở được '+a.get_display_name())
 def workspace(n):
     if screen.get_workspace(n):screen.get_workspace(n).activate(Gtk.get_current_event_time())
@@ -212,7 +217,7 @@ def settings():
     if quick: close_menu()
 def mode():
     global light
-    light=not light;save()
+    light=not light;save();refresh()
 def draw(widget,ctx):
     global c,W,H
     global hits
@@ -257,6 +262,7 @@ def draw(widget,ctx):
     hit(395,0,50,35,lambda:external(sys.executable,'-B',str(root/'explorer.py')))
     hit(0,0,125,35,preferences)
     if inbox.unread:box(913,6,7,7,3,violet,1)
+    c.save();c.translate(-67,0)
     for w in [14,8,4]:arc(132,105,58,pi/2,3*pi/2,cyan,w,.08)
     box(74,47,116,116,58)
     arc(132,105,58,pi/2,pi,cyan,3);arc(132,105,58,pi,1.5*pi,violet,3)
@@ -282,6 +288,7 @@ def draw(widget,ctx):
     txt(877,117,' / '.join(d.get('fans',[])) or '—',10,cyan)
     txt(954,117,'rpm',8,muted)
     txt(877,141,d.get('discrete','GPU'),10,violet,False,False,98)
+    c.restore()
     y=H-36;length=(len(dock)+2)*55+25;left=(1200-length)/2
     box(left,y-32,length,60,22,'101639',.88)
     line([(left+20,y+28),(left+82,y+28)],cyan,2);line([(left+length-82,y+28),(left+length-20,y+28)],violet,2)
@@ -300,7 +307,6 @@ def draw(widget,ctx):
             if any(k and k in a.get_id().lower() for k in running):arc(x,y+22,2,0,2*pi,cyan,2)
             fn=lambda a=a:activate(a)
         hit(x-27,y-32,54,62,fn)
-    box(12,H-95,210,48);txt(24,H-65,'✓',19,'58ee99');txt(48,H-74,note,10,white,False,False,166);txt(48,H-58,'NOVA  •  Linux Mint',10,muted)
     for j in range(min(screen.get_workspace_count(),5)):
         x=1148-j*36;box(x,H-46,31,30,7,'631ab3' if j==n else '111535');txt(x+15,H-26,j+1,12,white,False,True);hit(x,H-46,31,30,lambda j=j:workspace(j))
     if widget is not None and widget is globals().get('window'):
@@ -317,7 +323,7 @@ def notifications():
     inbox.visible=True
     inbox.unread=inbox.page=0
 def draw_inbox():
-    y=max(37,min(148,H-518))
+    y=max(37,min(108,H-570))
     box(920,y,270,368,17,alpha=.98)
     txt(936,y+30,'Thông báo',16,white,True)
     txt(1140,y+30,'Quay lại',11,cyan,False,True)
@@ -401,8 +407,8 @@ def confirm_power(action):
     if result==Gtk.ResponseType.OK:send_power(action)
 
 def panel():
-    c.save();y=max(37,min(148,H-518));c.translate(920,y)
-    box(0,0,270,462,17,alpha=.95)
+    c.save();y=max(37,min(108,H-570));c.translate(920,y)
+    box(0,0,270,514,17,alpha=.95)
     txt(17,31,'✦',20,violet);txt(42,29,'Quick Settings',13,white,True);txt(237,30,'⚙',20)
     hit(1145,y,65,46,preferences)
     txt(179,30,'DND' if not Gio.Settings.new('org.cinnamon.desktop.notifications').get_boolean('display-notifications') else 'Im lặng',10,cyan)
@@ -410,7 +416,7 @@ def panel():
     for i,(name,on,mark,fn) in enumerate([
         ('Wi-Fi',d.get('wifi'),'◉',lambda:run('nmcli','radio','wifi','off' if d.get('wifi') else 'on')),
         ('Bluetooth',d.get('bt'),'B',lambda:run('bluetoothctl','power','off' if d.get('bt') else 'on')),
-        ('Kính sáng',light,'☾',mode),
+        ('Kính tối' if light else 'Kính sáng',light,'☾' if light else '☀',mode),
         ('Máy bay',flight is not None,'✈',airplane)]):
         x=40+63*i;box(x-19,51,38,38,19,'145cff' if on else '242b50')
         txt(x,77,mark,21,white,False,True);txt(x,108,name,10,white,False,True)
@@ -450,6 +456,15 @@ def panel():
         hit(1000+52*i,y+302,46,25,lambda cmd=cmd:media(cmd))
     hit(941,y+269,56,56,show_media)
     draw_timeline()
+    txt(15,379,'Quạt tản nhiệt',10,muted,True)
+    txt(144,379,' / '.join(d.get('fans',[]))+' RPM' if d.get('fans') else '',9,muted,False,False,106)
+    for i,(key,label) in enumerate([('power-saver','Êm'),('balanced','Cân bằng'),('performance','Hiệu năng')]):
+        x=14+i*82
+        selected=d.get('profile')==key
+        box(x,386,78,28,9,'145cff' if selected else '1b2447',.97,cyan if selected else '474f80')
+        txt(x+39,404,label,11,white,selected,True)
+        hit(920+x,y+386,78,28,lambda k=key:run('powerprofilesctl','set',k))
+    c.save();c.translate(0,52)
     for i,(action,label,tint) in enumerate(power_items):
         x=14+i*82
         box(x,370,78,44,10,'1b2447',.95,'474f80')
@@ -464,11 +479,11 @@ def panel():
             arc(cx,384,6,-.93,4.07,tint,1.7)
             line([(cx,376),(cx,383)],tint,1.8)
         txt(cx,407,label,10,tint,True,True)
-        hit(920+x,y+370,78,44,lambda a=action:confirm_power(a))
+        hit(920+x,y+422,78,44,lambda a=action:confirm_power(a))
     box(14,422,242,30,10,'251d50',.92,violet)
     txt(135,442,'⇄   Về Cinnamon',12,white,True,True)
-    hit(934,y+422,242,30,Gtk.main_quit)
-    c.restore()
+    hit(934,y+474,242,30,Gtk.main_quit)
+    c.restore();c.restore()
 
 def show_media():
     global quick
@@ -526,7 +541,7 @@ def motion(w,e):
         repaint_bar()
 def repaint_bar():
     if scrub or d.get('timeline',('',0,0,0,0))[4]:
-        window.queue_draw_area(round(936*scale),round((max(37,min(148,H-518))+290)*scale),round(238*scale),round(37*scale))
+        window.queue_draw_area(round(936*scale),round((max(37,min(108,H-570))+290)*scale),round(238*scale),round(37*scale))
         if quick:layers['quick'].queue_draw_area(int(18*scale),int(325*scale),int(238*scale),int(36*scale))
     return True
 def commit_seek(target):
@@ -539,7 +554,7 @@ def refresh_once():
 def wheel():
     c.save();cy=H*.514;c.translate((reveal-1)*290,cy)
     r=min(211,H*.31)
-    c.new_path();c.arc(-43,0,r,-pi/2,pi/2);color('080c29',.92);c.fill()
+    c.new_path();c.arc(-43,0,r,-pi/2,pi/2);color('eaf0ff' if light else '080c29',.94);c.fill()
     for radius in [r,r-77]:
         for w,alpha in [(18,.07),(9,.17),(2,1)]:
             arc(-43,0,radius,-pi/2,0,violet,w,alpha);arc(-43,0,radius,0,pi/2,cyan,w,alpha)
@@ -594,7 +609,7 @@ def press(w,e):
     scrub=None
     if w in (window,layers['quick']) and not inbox.visible and getattr(e,'button',1)==1:
         x=(e.x_root-geo.x)/scale
-        y=(e.y_root-geo.y)/scale-max(37,min(148,H-518))
+        y=(e.y_root-geo.y)/scale-max(37,min(108,H-570))
         if 940<=x<=1170 and 327<=y<=359:
             timeline=d.get('timeline')
             if timeline and timeline[2]>0 and timeline[5]:
@@ -738,7 +753,7 @@ def pane(name,x,y,w,h):
 window=pane('Desktop',0,35,1200,H-35)
 layers['top']=pane('top',0,0,1200,35)
 layers['wheel']=pane('wheel',0,H*.514-222,340,444)
-layers['quick']=pane('quick',919,max(37,min(148,H-518))-1,272,464)
+layers['quick']=pane('quick',919,max(37,min(108,H-570))-1,272,516)
 layers['dock']=pane('dock',190,H-114,820,114)
 inbox.start()
 window.show();layers['top'].show()
@@ -760,7 +775,7 @@ def night_sky():
 GLib.timeout_add(45,night_sky)
 def wave_frame():
     if d.get('playing'):
-        window.queue_draw_area(int(997*scale),int((max(37,min(148,H-518))+306)*scale),int(117*scale),int(18*scale))
+        window.queue_draw_area(int(997*scale),int((max(37,min(108,H-570))+306)*scale),int(117*scale),int(18*scale))
         if quick and not inbox.visible:layers['quick'].queue_draw_area(int(78*scale),int(342*scale),int(117*scale),int(18*scale))
     return True
 GLib.timeout_add(50,wave_frame)

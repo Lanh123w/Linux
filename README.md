@@ -47,6 +47,8 @@ Bản xem trước mô phỏng 90 khung hình. Plymouth điều khiển tốc đ
 | Launcher | Chuột phải ghim hoặc bỏ ghim ứng dụng đang sáng. Kéo mục đang sáng xuống vùng dock cũng đổi trạng thái ghim. |
 | Dock | Kéo thả sắp xếp, tối đa 11 ứng dụng. Khi cửa sổ che desktop, rê sát mép dưới để gọi dock. |
 | Quick Settings | Ghim bên phải nền. Khi dùng ứng dụng, bấm cụm trạng thái để mở bảng nổi. Bấm lại để đóng. Bấm chuông để xem thông báo. |
+| Quạt tản nhiệt | Êm, Cân bằng, Hiệu năng dùng power-profiles-daemon. Trên Dell G15 đã thử, các chế độ tương ứng quiet, balanced và performance. Êm đồng thời bật tiết kiệm pin. Firmware điều chỉnh RPM theo nhiệt độ. |
+| Kính sáng / Kính tối | Đổi bảng màu NOVA trên cả hai màn hình. Tùy chọn được lưu sau khi thoát. |
 | NOVA hoặc bánh răng | Bốn bảng màu, tốc độ bung launcher và ánh sáng theo giờ kèm sao băng. Lưu chung cả hai màn hình. |
 | Im lặng | Bật/tắt hiển thị thông báo Cinnamon. Lịch sử tối đa 50 mục trên mỗi màn hình trong RAM, đọc qua D-Bus Notify. Đánh dấu và xóa riêng từng màn hình. |
 | Tệp | Trình duyệt thư mục, lưới/danh sách, lọc tên trong thư mục hiện tại, xem trước ảnh và thumbnail video đã có. Mở Nemo để quản lý tệp đầy đủ. |
@@ -120,5 +122,6 @@ Trong Quick Settings, dưới trình phát nhạc có Ngủ, Khởi động lạ
 Trên Mint 22.3 có Slick Greeter và Plymouth mint-logo, chạy `bash install-visuals.sh` để cài phiên đăng nhập cùng giao diện khởi động. Bản sao cấu hình lưu tại /var/backups/nova-visuals. Trước khi gỡ NOVA, dùng `bash install-visuals.sh --restore` để khôi phục giao diện đăng nhập và khởi động cũ. Không tắt máy trong khi cập nhật initramfs.
 
 ![Quick Settings](quick-settings.png)
+n![Quick Settings sáng](quick-light.png)
 
 ![Logo khởi động](boot-preview.png)

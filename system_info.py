@@ -37,13 +37,14 @@ def monitor():
             maximum='100'
             music,playing,art=player()
             fans=[value(str(f)) for f in sorted(Path('/sys/class/hwmon').glob('hwmon*/fan*_input'))]
+            profile=read('powerprofilesctl','get')
             data.update(nums=nums,temp=temp or '—',gpu_temp=gpu[1].strip() if len(gpu)>1 and gpu[1].strip().isdigit() else '—',fans=[v for v in fans if v.isdigit()][:2],
               wifi=read('nmcli','radio','wifi')=='enabled',bt='Powered: yes' in read('bluetoothctl','show'),
               battery=value('/sys/class/power_supply/BAT*/capacity'),
               volume=int(volume[-1]) if volume and volume[-1].isdigit() else None,
               bright=round(100*int(bright)/int(maximum)) if bright and maximum and int(maximum) else None,
               music=music,cover=load_cover(art,music),
-              playing=playing,save=read('powerprofilesctl','get')=='power-saver')
+              playing=playing,profile=profile,save=profile=='power-saver')
         except (ValueError,IndexError,KeyError,ZeroDivisionError): pass
         time.sleep(1)
 
