@@ -1,4 +1,4 @@
-# NOVA OS • Cyberpunk
+# NOVA OS 2 • Cyberpunk
 
 NOVA dùng phiên Cinnamon X11 và Muffin của Mint 22.3. Mỗi màn hình có một desktop, thanh trạng thái, launcher, dock và bảng Quick Settings riêng. Màu neon, giao diện kính, tốc độ và thứ tự dock được lưu chung. Các cửa sổ ứng dụng tiếp tục hoạt động theo bố cục màn hình mở rộng của Linux.
 
@@ -35,16 +35,26 @@ Bản xem trước mô phỏng 90 khung hình. Plymouth điều khiển tốc đ
 
 - Từ Cinnamon, bấm biểu tượng **N** trên panel, hoặc mở **NOVA OS ↔ Cinnamon** ở Desktop hay menu.
 - Từ NOVA, bấm **⇄ Về Cinnamon** dưới ô nhạc trong **Quick Settings** trên một trong hai màn hình để chuyển cả hai. Khi đăng nhập, chọn **NOVA OS** hoặc **Cinnamon**.
-- Nếu thay đổi cấu hình màn hình khi NOVA đang chạy, NOVA quay lại Cinnamon. Bấm N để mở lại theo bố cục mới.
+- Khi Cinnamon báo thay đổi màn hình, NOVA tự tạo lại giao diện theo bố cục mới.
 - Khôi phục từ Terminal nếu có sự cố bằng `/usr/local/share/nova/start.sh --restore`. Tệp phục hồi nằm tại ~/.local/state/nova-os/restore.json. Nhật ký là nova.log trong cùng thư mục. Không xóa các tệp này khi chạy.
 - Lối tắt của bộ cài tự động dùng bản tại /usr/local/share/nova. Giữ thư mục Git để cập nhật hoặc khôi phục giao diện về sau.
+
+## Tính năng phiên NOVA 2
+
+- Lõi N bên phải dùng hai quỹ đạo CPU và GPU. Màu chuyển khi đạt 68°C và 82°C. Hiệu năng trên Dell G15 dùng đỏ tím. Cảnh mưa, sao băng và phản chiếu giảm tần suất khi chạy pin. Trong Cá nhân hóa, bỏ chọn ánh sáng theo giờ để dừng nền động.
+- VI/EN hoặc Super+Space đổi giữa UniKey và bàn phím Mỹ trong NOVA. Phiên mới mặc định tiếng Việt. Nếu IBus mất bộ gõ, NOVA áp dụng lại lựa chọn ở lần kiểm tra tiếp theo. Tùy chọn này ưu tiên hai bộ gõ trên trong phiên NOVA. Cinnamon giữ cơ chế chuyển bàn phím riêng.
+- Chuột trái trên Wi-Fi hoặc Bluetooth quét và hiển thị danh sách ngay trong bảng. Cuộn hoặc dùng mũi tên để chuyển trang. Chuột phải bật/tắt. Wi-Fi bảo mật dùng hộp mật khẩu của NOVA, gửi qua stdin đến NetworkManager. Bluetooth dùng trình xác nhận ghép đôi của hệ thống. Chọn Cài đặt nâng cao cho Wi-Fi doanh nghiệp, mạng ẩn hoặc thiết bị cần tùy chọn khác.
+- Kính mờ dùng nền thành phố đã làm mờ hoặc ảnh chụp vùng phía sau lúc mở bảng trên ứng dụng phóng to. Ảnh thu nhỏ nằm trong RAM. Dock xem trước cửa sổ X11 nếu có hình, dùng biểu tượng khi cửa sổ đã thu nhỏ. Hiệu ứng thu nhỏ dùng vị trí đích trên Dock và hoạt ảnh truyền thống của Cinnamon. Khối lập phương dùng ảnh cửa sổ có sẵn và biểu tượng dự phòng.
+- Gaming Mode phát hiện cửa sổ có mã Steam, Lutris hoặc Heroic và một số game Linux. Trong Cá nhân hóa có thể thêm tên tiến trình từ /proc/PID/comm, cách nhau bằng dấu phẩy. Thông báo Cinnamon tạm ẩn cho đến khi đóng game cuối cùng. Bật G MAX tự động và bảng thông số riêng nếu cần. FPS ước tính từ cập nhật XDamage trên X11, có thể khác FPS do game báo và không hiện trong một số chế độ toàn màn hình.
+- Màn hình khóa dùng Cinnamon, đồng hồ hai màu, ảnh nền chuyển dần qua bảy khung vẽ N và cổng sáng sau mở khóa. Âm nhạc và pin phụ thuộc MPRIS và thiết bị do Cinnamon nhận. NOVA giữ nguyên cơ chế xác thực, thời gian khóa và tùy chọn khóa máy của hệ thống.
+- Mục tiêu hỗ trợ là Linux Mint 22.3 Cinnamon X11. Plymouth căn giữa ảnh trong suốt 496 × 304. Độ phân giải, trình điều khiển đồ họa, chế độ splash và tốc độ khởi động ảnh hưởng đến hiển thị.
 
 ## Điều khiển
 
 | Vị trí | Thao tác |
 |---|---|
-| Mép trái | Rê vào, cuộn chọn ứng dụng, gõ để lọc, Enter để mở và Esc để đóng. Tab hoặc nút tên nhóm để đổi nhóm. |
-| Launcher | Chuột phải ghim hoặc bỏ ghim ứng dụng đang sáng. Kéo mục đang sáng xuống vùng dock cũng đổi trạng thái ghim. |
+| Mép trái | Rê vào, cuộn chọn ứng dụng, gõ để lọc, Enter để mở và Esc để đóng. Tab hoặc biểu tượng trên cung trong để đổi nhóm. |
+| Launcher | Chuột phải ghim hoặc bỏ ghim ứng dụng đang sáng. Kéo biểu tượng xuống vị trí mong muốn trên Dock để ghim hoặc sắp xếp. |
 | Dock | Kéo thả sắp xếp, tối đa 11 ứng dụng. Khi cửa sổ che desktop, rê sát mép dưới để gọi dock. |
 | Quick Settings | Ghim bên phải nền. Khi dùng ứng dụng, bấm cụm trạng thái để mở bảng nổi. Bấm lại để đóng. Bấm chuông để xem thông báo. |
 | Quạt tản nhiệt | Êm, Cân bằng, Hiệu năng dùng power-profiles-daemon. Trên Dell G15 đã thử, các chế độ tương ứng quiet, balanced và performance. Êm đồng thời bật tiết kiệm pin. Firmware điều chỉnh RPM theo nhiệt độ. |
@@ -54,10 +64,10 @@ Bản xem trước mô phỏng 90 khung hình. Plymouth điều khiển tốc đ
 | Im lặng | Bật/tắt hiển thị thông báo Cinnamon. Lịch sử tối đa 50 mục trên mỗi màn hình trong RAM, đọc qua D-Bus Notify. Đánh dấu và xóa riêng từng màn hình. |
 | Tệp | Trình duyệt thư mục, lưới/danh sách, lọc tên trong thư mục hiện tại, xem trước ảnh và thumbnail video đã có. Mở Nemo để quản lý tệp đầy đủ. |
 | Tìm nhanh | Tìm ứng dụng, gõ “mở Chrome”, “tệp”, “quạt”, “xem RAM”, “GPU”. Đây là công cụ tìm kiếm cục bộ theo từ khóa. |
-| Cửa sổ | Chọn cửa sổ trong danh sách hoặc giữ Alt+Tab dùng Coverflow. Cuộn trên thanh trên, bấm số hoặc kéo ngang bằng chuột phải trên nền để đổi workspace. |
+| Cửa sổ | Chọn cửa sổ trong danh sách hoặc giữ Super+Tab hoặc Alt+Tab dùng Coverflow. Cuộn trên thanh trên, bấm số hoặc kéo ngang bằng chuột phải trên nền để đổi workspace. |
 | Ngày giờ và Khóa | Mở GNOME Calendar hoặc khóa bằng trình khóa bảo mật của Cinnamon. |
 
-Máy bay có hộp xác nhận trước khi tắt Wi-Fi và Bluetooth. Điều chỉnh sáng điều khiển màn hình laptop qua Cinnamon, không điều khiển đèn nền màn hình ngoài. Nhạc cần trình phát MPRIS. Thời tiết lấy từ wttr.in cho TP.HCM mỗi 30 phút. Bản này chưa có nhận lệnh giọng nói, mô hình AI hay giao diện khóa riêng.
+Máy bay có hộp xác nhận trước khi tắt Wi-Fi và Bluetooth. Thanh Laptop dùng Cinnamon. NOVA thử DDC/CI trên màn rời đầu tiên. Nhãn “mềm” chỉ chế độ giảm sáng qua XRandR, tối thiểu 25%, có thể ảnh hưởng hiệu chỉnh màu. Nhạc cần trình phát MPRIS. Thời tiết lấy từ wttr.in cho TP.HCM mỗi 30 phút.
 
 ## GPU và swap
 
@@ -88,6 +98,7 @@ Chọn Cinnamon ở lần đăng nhập kế tiếp. Các lối tắt Desktop v�
 
 Chạy từ Cinnamon khi NOVA đã thoát. Bài thử phát thông báo thử và mô phỏng các lệnh thay đổi phần cứng. Chỉ số màn hình bắt đầu từ 0. Cần có Chrome, notify-send và dịch vụ âm thanh, độ sáng tương thích.
 
+    /usr/bin/python3 -B check-v2.py
     NOVA_MONITOR=0 /usr/bin/python3 -B check.py
     NOVA_MONITOR=1 /usr/bin/python3 -B check.py
     bash start.sh --preview

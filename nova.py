@@ -18,6 +18,21 @@ icons={}; apps=[]; dock=[]; hits=[]
 idx=0; offset=0; reveal=0; quick=False; light=False; query=''; hover=(-1,-1)
 screen=Wnck.Screen.get_default()
 screen.force_update()
+import aurora,connections,effects,runtime,input_mode
+from system_info import value
+devices=connections.Devices()
+external_display=effects.Brightness()
+core=aurora.Core()
+popup_frost=None
+frost=aurora.glass(root/'city.png')
+background_surface=cairo.ImageSurface(cairo.FORMAT_RGB24,bg.get_width(),bg.get_height())
+painter=cairo.Context(background_surface)
+Gdk.cairo_set_source_pixbuf(painter,bg,0,0);painter.paint();del painter
+gaming=on_battery=covered=False
+trail=[];wheel_apps=[];grabbed=None
+thumb=None;thumb_name=None;thumb_since=0
+album=None;album_color='343979'
+
 prefs=Path.home()/'.config/nova-os/settings.json'
 try: config=json.loads(prefs.read_text())
 except (OSError,ValueError): config={}
@@ -35,6 +50,7 @@ def sync_theme():
     global cyan,violet,light
     _,cyan,violet=palettes[config.get('palette',0)%len(palettes)]
     light=config.get('light',False)
+    if gaming:cyan,violet,light='ff426a','d753ff',False
 def preferences():
     global quick
     quick=False
@@ -51,8 +67,20 @@ def preferences():
     live=Gtk.CheckButton(label='Ánh sáng thay đổi theo giờ')
     live.set_active(config.get('live',True))
     for item in [Gtk.Label(label='Màu neon'),choice,Gtk.Label(label='Tốc độ launcher (%)'),speed,live]:content.add(item)
+    options={}
+    for key,label,default in [('gaming','Tự nhận diện game và ẩn thông báo',True),
+                              ('auto_gmax','Bật G MAX khi chơi game',False),
+                              ('hud','Hiện FPS ước tính, CPU, GPU, nhiệt độ',False)]:
+        opt=Gtk.CheckButton(label=label)
+        opt.set_active(config.get(key,default))
+        if key=='auto_gmax':opt.set_sensitive(has_gmax)
+        content.add(opt);options[key]=opt
+    extra=Gtk.Entry(placeholder_text='Tên tiến trình game khác, cách nhau bằng dấu phẩy')
+    extra.set_text(', '.join(config.get('games',[])));content.add(extra)
     dialog.show_all()
     if dialog.run()==Gtk.ResponseType.OK:
+        config.update({key:opt.get_active() for key,opt in options.items()})
+        config['games']=[v.strip().casefold() for v in extra.get_text().split(',') if v.strip()]
         config.update(palette=choice.get_active(),speed=int(speed.get_value()),live=live.get_active())
         save()
     dialog.destroy()
@@ -103,6 +131,42 @@ def dnd():
 def external(*args):
     try:subprocess.Popen(args,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     except OSError:message('Không tìm thấy '+args[0])
+def networks(kind):
+    global quick
+    quick=True;inbox.visible=False
+    devices.show(kind)
+    layers['quick'].show()
+def wifi_networks():networks('Wi-Fi')
+def bluetooth_devices():networks('Bluetooth')
+def draw_devices():
+    y=max(37,min(108,H-570))
+    box(920,y,270,514,17,alpha=.99)
+    txt(938,y+32,devices.kind,17,white,True)
+    txt(1123,y+30,'Quay lại',11,cyan)
+    hit(1105,y,84,44,devices.close)
+    txt(938,y+57,devices.note,10,muted)
+    if not devices.busy:
+        txt(1125,y+57,'Quét lại',10,cyan)
+        hit(1105,y+43,84,28,lambda:devices.show(devices.kind))
+    for i,row in enumerate(devices.rows[7*devices.page:7*devices.page+7]):
+        top=y+72+i*51
+        box(932,top,246,46,10,'182348',.92,cyan if row[3] else '414e82')
+        txt(944,top+19,row[0],11,white,True,False,198)
+        info=row[1]+(' • Bấm để ngắt' if row[3] and devices.kind=='Bluetooth' else '')
+        txt(944,top+35,info,9,cyan if row[3] else muted,False,False,202)
+        txt(1155,top+28,'✓' if row[3] else '›',16,cyan)
+        hit(932,top,246,46,lambda row=row:devices.choose(row,layers['quick']))
+    txt(946,y+457,'‹',20,cyan);txt(989,y+455,f'{devices.page+1} / {max(1,(len(devices.rows)+6)//7)}',11)
+    txt(1050,y+457,'›',20,cyan)
+    hit(930,y+430,48,38,lambda:devices.move(-1));hit(1030,y+430,48,38,lambda:devices.move(1))
+    txt(1055,y+493,'Cài đặt nâng cao ↗',11,cyan,True,True)
+    def advanced():
+        global quick
+        quick=False
+        if devices.kind=='Wi-Fi':external('cinnamon-settings','network')
+        else:external('blueman-manager')
+        devices.close()
+    hit(932,y+468,244,40,advanced)
 def assistant():
     global quick
     quick=False;layers['quick'].hide()
@@ -213,9 +277,15 @@ def overview():
     switcher.popup_at_pointer(Gtk.get_current_event())
 def settings():
     global quick
+    devices.close()
     inbox.visible=False
     quick=not quick
-    if quick: close_menu()
+    global popup_frost
+    popup_frost=None
+    if quick:
+        close_menu()
+        if not gaming and covered:
+            popup_frost=effects.blur_region(geo,scale,max(37,min(108,H-570)))
 def mode():
     global light
     light=not light;save();refresh()
@@ -225,18 +295,19 @@ def draw(widget,ctx):
     c=ctx;hits=regions.setdefault(widget,[]);hits.clear()
     W=1200;H=height*1200/width
     c.scale(width/W,width/W)
+    x1,y1,x2,y2=c.clip_extents()
     if widget in layers.values():
         c.set_operator(cairo.OPERATOR_CLEAR);c.paint();c.set_operator(cairo.OPERATOR_OVER)
     else:
-        c.save();c.scale(W/bg.get_width(),H/bg.get_height());Gdk.cairo_set_source_pixbuf(c,bg,0,0);c.paint();c.restore()
+        c.save();c.scale(1/scale,1/scale);c.set_source_surface(background_surface);c.paint();c.restore()
     now=datetime.datetime.now()
-    if widget not in layers.values() and config.get('live',True):
-        color('180a45',.045*(1+cos(now.hour*pi/12)));c.paint()
-        phase=time.monotonic()%15
-        if phase<2:
-            x=580-135*phase;y=171+38*phase
-            for j in range(14):
-                line([(x+4*j,y-1.12*j),(x+4*j+4,y-1.12*j-1.12)],cyan,1.3,(1-j/14)*sin(phase*pi/2))
+    if widget not in layers.values():
+        live=config.get('live',True) and not gaming
+        t=time.monotonic() if live else 0
+        mouse=(max(-1,min(1,hover[0]/600-1)),max(-1,min(1,hover[1]/H*2-1))) if live else (0,0)
+        if live:aurora.sky(c,H,t,now.hour+now.minute/60,mouse,on_battery)
+        if x1<910 and x2>734 and y1<H*.475+88 and y2>H*.475-88:
+            core.paint(c,822,H*.475,t,d,has_gmax and d.get('profile')=='performance',mouse)
     active=screen.get_active_workspace()
     n=active.get_number() if active else 0
     box(0,0,W,35,0,'030720',.96)
@@ -255,14 +326,28 @@ def draw(widget,ctx):
     hit(1012,0,140,35,lambda:external('gnome-calendar'))
     txt(401,22,'Tệp',11,muted)
     txt(444,22,'Tìm nhanh',10,cyan)
+    if gaming:txt(550,22,'⚡ GAMING',11,cyan,True)
     hit(440,0,68,35,assistant)
     if (Path(GLib.get_user_runtime_dir())/'nova-recording').exists():
         txt(697,22,'● REC',10,'ff528a',True)
+    current_input=value(str(Path(GLib.get_user_runtime_dir())/'nova-input'))
+    txt(786,22,'VI' if current_input=='Unikey' else 'EN' if current_input else '··',11,cyan,True)
+    hit(781,0,29,35,input_mode.toggle)
     txt(737,22,'Khóa',11,muted)
     hit(721,0,60,35,lambda:external('cinnamon-screensaver-command','--lock'))
     hit(395,0,50,35,lambda:external(sys.executable,'-B',str(root/'explorer.py')))
     hit(0,0,125,35,preferences)
     if inbox.unread:box(913,6,7,7,3,violet,1)
+    if widget is not None and widget is layers.get('top'):return
+    if widget is not None and widget is layers.get('quick'):
+        hits.clear()
+        if devices.kind:draw_devices()
+        elif inbox.visible:draw_inbox()
+        else:panel()
+        return
+    if widget is not None and widget is layers.get('wheel'):
+        if reveal:wheel()
+        return
     c.save();c.translate(-67,0)
     for w in [14,8,4]:arc(132,105,58,pi/2,3*pi/2,cyan,w,.08)
     box(74,47,116,116,58)
@@ -310,22 +395,31 @@ def draw(widget,ctx):
         hit(x-27,y-32,54,62,fn)
     for j in range(min(screen.get_workspace_count(),5)):
         x=1148-j*36;box(x,H-46,31,30,7,'631ab3' if j==n else '111535');txt(x+15,H-26,j+1,12,white,False,True);hit(x,H-46,31,30,lambda j=j:workspace(j))
+    if thumb is not None and widget in (globals().get('window'),layers.get('dock')) and not gaming:
+        px,py=hover
+        tw=thumb.get_width()/scale;th=thumb.get_height()/scale
+        lx=max(195,min(1005-tw,px-tw/2))
+        box(lx-4,H-119-th,tw+8,th+8,8,edge=cyan)
+        c.save();c.translate(lx,H-115-th);c.scale(1/scale,1/scale)
+        Gdk.cairo_set_source_pixbuf(c,thumb,0,0);c.paint();c.restore()
     if widget is not None and widget is globals().get('window'):
         panel()
-    if quick and (widget is None or widget is layers.get("quick")):
-        if inbox.visible:draw_inbox()
+    if quick and widget is None:
+        if devices.kind:draw_devices()
+        elif inbox.visible:draw_inbox()
         else:panel()
     if reveal and (widget is None or widget is layers.get("wheel")):wheel()
     else:line([(2,H/2-34),(2,H/2+34)],cyan,3)
 def notifications():
     global quick
+    devices.close()
     close_menu()
     quick=True
     inbox.visible=True
     inbox.unread=inbox.page=0
 def draw_inbox():
     y=max(37,min(108,H-570))
-    box(920,y,270,368,17,alpha=.98)
+    box(920,y,270,514,17,alpha=.99)
     txt(936,y+30,'Thông báo',16,white,True)
     txt(1140,y+30,'Quay lại',11,cyan,False,True)
     hit(1090,y,97,45,lambda:setattr(inbox,'visible',False))
@@ -417,22 +511,44 @@ def fan_control(request):
 
 def panel():
     c.save();y=max(37,min(108,H-570));c.translate(920,y)
-    box(0,0,270,514,17,alpha=.95)
+    c.save()
+    for i,(px,py) in enumerate([(253,17),(253,497),(17,497),(17,17)]):c.arc(px,py,17,(i-1)*pi/2,i*pi/2)
+    c.close_path();c.clip()
+    if quick and popup_frost and not gaming:
+        c.scale(270/popup_frost.get_width(),514/popup_frost.get_height());c.set_source_surface(popup_frost)
+    else:
+        c.translate(-920,-y);c.scale(3,H/225);c.set_source_surface(frost)
+    c.paint();c.restore()
+    box(0,0,270,514,17,alpha=.78,edge=violet)
+    shine=135+106*sin(time.monotonic()*.8) if not gaming else 135
+    line([(shine-12,1),(shine+12,1)],cyan,1.6,.94)
+    line([(258-shine,513),(282-shine,513)],violet,1.6,.88)
     txt(17,31,'✦',20,violet);txt(42,29,'Quick Settings',13,white,True);txt(237,30,'⚙',20)
     hit(1145,y,65,46,preferences)
     txt(179,30,'DND' if not Gio.Settings.new('org.cinnamon.desktop.notifications').get_boolean('display-notifications') else 'Im lặng',10,cyan)
     hit(1090,y,55,42,dnd)
     for i,(name,on,mark,fn) in enumerate([
-        ('Wi-Fi',d.get('wifi'),'◉',lambda:run('nmcli','radio','wifi','off' if d.get('wifi') else 'on')),
-        ('Bluetooth',d.get('bt'),'B',lambda:run('bluetoothctl','power','off' if d.get('bt') else 'on')),
+        ('Wi-Fi',d.get('wifi'),'◉',wifi_networks),
+        ('Bluetooth',d.get('bt'),'B',bluetooth_devices),
         ('Kính tối' if light else 'Kính sáng',light,'☾' if light else '☀',mode),
         ('Máy bay',flight is not None,'✈',airplane)]):
         x=40+63*i;box(x-19,51,38,38,19,'145cff' if on else '242b50')
         txt(x,77,mark,21,white,False,True);txt(x,108,name,10,white,False,True)
-        if i<2:txt(x,123,'Đã bật' if on else 'Đã tắt',9,muted,False,True)
+        if i<2:txt(x,123,'Thiết bị ›' if i==1 else 'Chọn mạng ›',9,muted,False,True)
         hit(920+x-30,y+44,60,76,fn)
     for i,key in enumerate(['bright','volume']):
         v=d.get(key);b=154+i*37
+        if key=='bright' and external_display.name:
+            for j,(label,current,name) in enumerate([('Laptop',v,'bright'),(external_display.name+('' if external_display.bus else ' • mềm'),external_display.level,'external')]):
+                xx=15+j*124
+                txt(xx,b-5,label,9,muted,False,False,80)
+                txt(xx+85,b-5,str(current)+'%' if current!=None else '—',9)
+                line([(xx,b+6),(xx+111,b+6)],'454b70',4)
+                end=xx+1.11*(current or 0)
+                line([(xx,b+6),(end,b+6)],cyan if not j else violet,4)
+                box(end-4,b+2,8,8,4,white,1,violet)
+                hit(920+xx,y+b-17,111,36,name)
+            continue
         txt(17,b+6,['☀','♫'][i],20,white if i else 'ffc34d')
         line([(48,b),(220,b)],'333957',5)
         if v!=None:
@@ -441,7 +557,10 @@ def panel():
         hit(968,y+b-15,172,30,key)
     for i,(name,fn) in enumerate([('Thông báo'+(' · '+str(inbox.unread) if inbox.unread else ''),notifications),('Pin tiết kiệm' if not d.get('save') else '✓ Tiết kiệm',lambda:fan_control('balanced' if d.get('save') else 'power-saver'))]):
         box(14+124*i,216,117,39,10,'20274c');txt(72+124*i,240,name,12,white,False,True);hit(934+124*i,y+216,117,39,fn)
-    box(14,265,242,97)
+    global album,album_color
+    if d.get('cover') is not album:
+        album=d.get('cover');album_color=aurora.tint(album)
+    box(14,265,242,97,col=(album_color if album and not light else None),alpha=.89)
     c.save();c.translate(0,-3)
     cover=d.get('cover')
     if cover is None:
@@ -471,7 +590,11 @@ def panel():
         box(51,365,83,18,8,'b02d50' if active else '251d50',1,'ff7496' if active else violet)
         txt(92,378,'● G MAX' if active else 'G MAX',10,'ffffff' if active else white,True,True)
         hit(971,y+364,83,21,lambda:fan_control('g-max'))
-    txt(144,379,' / '.join(d.get('fans',[]))+' RPM' if d.get('fans') else '',9,muted,False,False,106)
+    for i,rpm in enumerate(d.get('fans',[])[:2]):
+        xx=147+i*58
+        aurora.turbine(c,xx,375,int(rpm),cyan if i==0 else violet,0 if gaming else time.monotonic())
+        txt(xx+10,373,['CPU','GPU'][i],7,muted,True)
+        txt(xx+10,382,rpm,9,white,True)
     for i,(key,label) in enumerate([('power-saver','Êm'),('balanced','Cân bằng'),('performance','Hiệu năng')]):
         x=14+i*82
         selected=d.get('profile')==key
@@ -554,6 +677,7 @@ def motion(w,e):
         scrub=(scrub[0],fraction(e))
         repaint_bar()
 def repaint_bar():
+    if gaming or animation.locked or (covered and not quick):return True
     if scrub or d.get('timeline',('',0,0,0,0))[4]:
         window.queue_draw_area(round(936*scale),round((max(37,min(108,H-570))+290)*scale),round(238*scale),round(37*scale))
         if quick:layers['quick'].queue_draw_area(int(18*scale),int(325*scale),int(238*scale),int(36*scale))
@@ -565,6 +689,9 @@ def commit_seek(target):
 def refresh_once():
     refresh()
     return False
+def choose_group(number):
+    global group,idx,query
+    group=number;idx=0;query=''
 def wheel():
     c.save();cy=H*.514;c.translate((reveal-1)*290,cy)
     r=min(211,H*.31)
@@ -573,11 +700,18 @@ def wheel():
         for w,alpha in [(18,.07),(9,.17),(2,1)]:
             arc(-43,0,radius,-pi/2,0,violet,w,alpha);arc(-43,0,radius,0,pi/2,cyan,w,alpha)
     pool=filtered()
-    txt(8,-22,query or 'TÌM',11,cyan,True,False,65)
-    txt(8,54,groups[group][0]+' ›',10,white)
-    hit(0,cy+44,75,29,next_group)
-    txt(9,7,'‹',24);txt(8,28,f'{idx+1 if pool else 0}/{len(pool)}',10)
-    hit(0,cy-44,65,88,close_menu)
+    wheel_apps.clear()
+    for i in range(1,len(trail)):
+        line([(px,py-cy) for px,py,_ in trail[i-1:i+1]],cyan,1+i*.27,.055*i)
+    arc(-43,0,r-116,-1.19,1.19,violet,1,.7)
+    for k,(label,_) in enumerate(groups):
+        a=(k-3)*.33;gx=-34+(r-113)*cos(a);gy=(r-113)*sin(a)
+        box(gx-12,gy-11,24,22,10,'5213bd' if k==group else '182348',.96,cyan if k==group else '495593')
+        txt(gx,gy+4,['✦','◎','<>','♫','◈','⚙','▤'][k],10,white,True,True)
+        hit(gx-12,cy+gy-11,24,22,lambda k=k:choose_group(k))
+    txt(10,121,query or groups[group][0],10,cyan,True,False,66)
+    txt(9,7,'‹',24);txt(5,28,f'{idx+1 if pool else 0}/{len(pool)}',8)
+    hit(0,cy-24,32,48,close_menu)
     if not pool:
         box(82,-23,176,46);txt(96,4,'Không tìm thấy ứng dụng',11)
     for j in range(-min(4,len(pool)//2),min(5,(len(pool)+1)//2)):
@@ -589,7 +723,11 @@ def wheel():
             box(x-40,y-29,80,58,12,'2539a7',.85,cyan)
             box(x+41,y-23,155,46,10)
             txt(x+51,y-3,a.get_display_name(),11,white,True,False,136);txt(x+51,y+13,'Mở ứng dụng    ↵',10,muted)
-        icon(a,x,y,40 if not j else 31)
+        size=44 if not j else 33-abs(j)*2
+        aurora.glow(c,x,y+3,size*.9,cyan if not j else '343889',.55)
+        c.save();c.translate(x,y);c.scale(1,.98-.17*abs(sin(angle)))
+        c.rotate(angle*.13);icon(a,0,0,size);c.restore()
+        wheel_apps.append((x,cy+y,a))
         hit(x-21,cy+y-21,212 if not j else 42,42,lambda a=a:launch(a))
     c.restore()
 opened=False
@@ -604,24 +742,52 @@ def close_menu():
     group=0;opened=False;query='';idx=min(idx,max(0,len(apps)-1))
 def advance(step):
     global idx,offset
-    idx=(idx+step)%max(1,len(filtered()));offset=step
+    idx=(idx+step)%max(1,len(filtered()));offset=max(-2,min(2,offset+step))
+scroll_total=scroll_time=0
+scroll_target=None
 def scroll(w,e):
-    if w is layers.get('quick') and inbox.visible:
-        inbox.move(1 if e.direction==Gdk.ScrollDirection.DOWN else -1);w.queue_draw()
-    elif opened:advance(1 if e.direction==Gdk.ScrollDirection.DOWN else -1)
+    global scroll_total,scroll_time,scroll_target
+    direction=e.direction
+    if direction==Gdk.ScrollDirection.SMOOTH:
+        _,dx,dy=e.get_scroll_deltas()
+        if not dy:return True
+        now=time.monotonic()
+        if scroll_target is not w or now-scroll_time>.3 or dy*scroll_total<0:
+            scroll_total=0
+        scroll_target,scroll_time=w,now
+        scroll_total+=dy
+        if abs(scroll_total)<.6:return True
+        step=1 if scroll_total>0 else -1
+    elif direction in (Gdk.ScrollDirection.UP,Gdk.ScrollDirection.DOWN):
+        step=1 if direction==Gdk.ScrollDirection.DOWN else -1
+    else:return False
+    scroll_total=0
+    if w is layers.get('quick') and devices.kind:
+        devices.move(step);w.queue_draw()
+    elif w is layers.get('quick') and inbox.visible:
+        inbox.move(step);w.queue_draw()
+    elif opened:advance(step)
     elif w is layers.get('top'):
         active=screen.get_active_workspace()
-        if active:workspace((active.get_number()+(1 if e.direction==Gdk.ScrollDirection.DOWN else -1))%screen.get_workspace_count())
+        if active:workspace((active.get_number()+step)%screen.get_workspace_count())
+    return True
 drag=None;press_point=None
 def dock_index(e):
     x,y=(e.x_root-geo.x)*1200/width,(e.y_root-geo.y)*1200/width
     k=round((x-600)/55+(len(dock)-1)/2)
     return k if H-68<y<H and 0<=k<len(dock) else None
+pressed_button=None
 def press(w,e):
+    global pressed_button
+    pressed_button=(w,getattr(e,'button',1))
+    begin_press(w,e)
+    return True
+
+def begin_press(w,e):
     global drag
     global press_point,scrub
     scrub=None
-    if w in (window,layers['quick']) and not inbox.visible and getattr(e,'button',1)==1:
+    if w in (window,layers['quick']) and not inbox.visible and not devices.kind and getattr(e,'button',1)==1:
         x=(e.x_root-geo.x)/scale
         y=(e.y_root-geo.y)/scale-max(37,min(108,H-570))
         if 940<=x<=1170 and 327<=y<=359:
@@ -630,16 +796,32 @@ def press(w,e):
                 scrub=(timeline[0],fraction(e))
                 repaint_bar()
             return
+    global grabbed
+    grabbed=None
+    if w is layers.get('wheel'):
+        xx,yy=(e.x_root-geo.x)/scale,(e.y_root-geo.y)/scale
+        grabbed=next((a for ax,ay,a in wheel_apps if abs(ax-xx)<23 and abs(ay-yy)<23),None)
     press_point=(e.x_root,e.y_root)
     drag=dock_index(e)
 def click(w,e):
+    global pressed_button
+    # Consume the press before a modal dialog starts a nested GTK event loop.
+    if pressed_button!=(w,getattr(e,'button',1)):
+        return True
+    pressed_button=None
+    dispatch_click(w,e)
+    return True
+
+def dispatch_click(w,e):
     global drag,scrub
     if scrub:
         target=(scrub[0],fraction(e))
         scrub=None
         threading.Thread(target=commit_seek,args=(target,),daemon=True).start()
         return
-    if w is window and getattr(e,'button',1)==3 and press_point:
+    if w is window and getattr(e,'button',1)==3 and press_point and not (
+            930<=(e.x_root-geo.x)/scale<=1053 and
+            44<=(e.y_root-geo.y)/scale-max(37,min(108,H-570))<=120):
         dx=e.x_root-press_point[0]
         if abs(dx)>100*scale:
             ws=screen.get_active_workspace()
@@ -647,12 +829,18 @@ def click(w,e):
         else:preferences()
         return
     if w is layers.get('wheel') and press_point and e.y_root>geo.y+height-75*scale:
-        pool=filtered()
-        if pool:pin(pool[idx%len(pool)])
+        slot=dock_index(e)
+        if slot is None and abs((e.x_root-geo.x)/scale-600)<(len(dock)+2)*27.5:
+            slot=len(dock) if e.x_root>geo.x+width/2 else 0
+        if grabbed and slot is not None:
+            if grabbed in dock:dock.remove(grabbed)
+            if len(dock)<11:dock.insert(slot,grabbed);save()
+            else:message('Dock tối đa 11 ứng dụng')
         close_menu();refresh();return
     if getattr(e,'button',1)==3 and w is layers.get('wheel'):
         pool=filtered()
-        if pool:pin(pool[idx%len(pool)])
+        if grabbed:pin(grabbed)
+        elif pool:pin(pool[idx%len(pool)])
         refresh();return
     end=dock_index(e)
     if drag is not None and end is not None and end!=drag:
@@ -661,9 +849,16 @@ def click(w,e):
     x,y=(e.x_root-geo.x)*1200/width,(e.y_root-geo.y)*1200/width
     for a,b,l,h,fn in reversed(regions.get(w,[])):
         if a<=x<a+l and b<=y<b+h:
-            if isinstance(fn,str):
+            if fn is wifi_networks and getattr(e,'button',1)==3:
+                run('nmcli','radio','wifi','off' if d.get('wifi') else 'on')
+            elif fn is bluetooth_devices and getattr(e,'button',1)==3:
+                run('gdbus','call','--session','--dest','org.blueman.Applet',
+                    '--object-path','/org/blueman/Applet','--method',
+                    'org.blueman.Applet.SetBluetoothStatus','false' if d.get('bt') else 'true')
+            elif isinstance(fn,str):
                 v=str(max(1,round((x-a)*100/l)))+'%'
-                if fn=='bright':run(*power,brightness+'SetPercentage',v[:-1])
+                if fn=='external':external_display.change(v[:-1])
+                elif fn=='bright':run(*power,brightness+'SetPercentage',v[:-1])
                 else:run('pactl','set-sink-volume','@DEFAULT_SINK@',v)
             else:fn()
             break
@@ -685,6 +880,7 @@ def key(w,e):
     refresh()
 def tick():
     global hover,reveal,offset,quick
+    if animation.locked:return True
     _,px,py=pointer.get_position()
     x,y=(px-geo.x)*1200/width,(py-geo.y)*1200/width
     old=hover;hover=(x,y)
@@ -693,17 +889,42 @@ def tick():
         if not layers['wheel'].get_window() or not (layers['wheel'].get_window().get_device_position(pointer)[3] & Gdk.ModifierType.BUTTON1_MASK):close_menu()
     if 1185<x<1200 and 0<=y<8 and not quick and old[1]>=8:settings()
     if quick and not scrub and old!=hover and (x<0 or x>1200 or y<0 or y>H):quick=False
-    if not quick:inbox.visible=False
+    global popup_frost
+    if not quick:
+        if layers['quick'].get_visible():window.queue_draw()
+        popup_frost=None
+        inbox.visible=False
+        if devices.kind:devices.close()
     if layers:
         layers['quick'].set_visible(quick)
         layers['wheel'].set_visible(opened or reveal>0)
-        if 0<x<1200 and H-6<y<H:layers['dock'].show()
+        if 0<x<1200 and (H-6<y<H or (pressed_button and grabbed and y>H-100)):layers['dock'].show()
         elif y<H-118 or x<0 or x>1200:layers['dock'].hide()
     anim=reveal!=int(opened) or offset!=0
     reveal=max(0,min(1,reveal+(.115 if opened else -.115)*config.get('speed',100)/100))
-    offset=offset*.7 if abs(offset)>.02 else 0
+    offset=offset*.81 if abs(offset)>.02 else 0
+    if opened:
+        now=time.monotonic()
+        if old!=hover:trail.append((x,y,now))
+        if trail:
+            trail[:]=[pt for pt in trail[-12:] if now-pt[2]<.27]
+            anim=True
+    else:trail.clear()
     if anim:layers['wheel'].queue_draw()
-    if old!=hover and (y>H-90 or old[1]>H-90):
+    global thumb,thumb_name,thumb_since
+    k=round((x-600)/55+(len(dock)-1)/2)
+    candidate=dock[k] if not gaming and H-68<y<H and 0<=k<len(dock) else None
+    if candidate!=thumb_name:
+        thumb_name=candidate;thumb_since=time.monotonic()
+        if thumb is not None:
+            thumb=None;window.queue_draw();layers['dock'].queue_draw()
+    elif candidate and time.monotonic()-thumb_since>.42:
+        thumb_since=time.monotonic()+1.1
+        win=matching(candidate)
+        if win:
+            thumb=effects.snapshot(win,(int(192*scale),int(116*scale))) or win.get_icon()
+            if thumb:layers['dock'].show();layers['dock'].queue_draw()
+    if old!=hover and (0<x<1200 or 0<old[0]<1200) and (y>H-90 or old[1]>H-90):
         window.queue_draw_area(0,int(height-width*.17),width,int(width*.18))
         layers['dock'].queue_draw()
     return True
@@ -718,19 +939,36 @@ def media(cmd):
         try:player({'play-pause':'PlayPause','previous':'Previous','next':'Next'}[cmd])
         except Exception:GLib.idle_add(message,'Không có trình phát tương thích')
     threading.Thread(target=worker,daemon=True).start()
+def matches(app,win):
+    if win.is_skip_tasklist():return False
+    app_id=app.get_id().lower().replace('-','')
+    group=(win.get_class_group_name() or '').lower().replace('-','')
+    clazz=(win.get_class_instance_name() or '').lower().replace('-','')
+    return any(k and k in app_id for k in (group,clazz))
+def matching(app):
+    return next((win for win in reversed(screen.get_windows_stacked()) if matches(app,win)),None)
 def activate(app):
     for win in reversed(screen.get_windows_stacked()):
         name=(win.get_class_group_name() or '').lower()
-        if name and not win.is_skip_tasklist() and name in app.get_id().lower():
+        if matches(app,win):
             ws=win.get_workspace()
             if ws:ws.activate(Gtk.get_current_event_time())
             win.activate(Gtk.get_current_event_time())
             return
     launch(app)
+if '--preview' in sys.argv:width,height=1600,900
+scale=width/1200
+native_bg=cairo.ImageSurface(cairo.FORMAT_RGB24,width,height)
+bgctx=cairo.Context(native_bg)
+bgctx.scale(width/bg.get_width(),height/bg.get_height())
+bgctx.set_source_surface(background_surface);bgctx.paint()
+background_surface=native_bg;del bgctx
 if '--preview' in sys.argv:
-    width,height=1600,900
     quick=True;reveal=1
-    start();time.sleep(5)
+    start();time.sleep(4)
+    d.update(music='',playing=False,cover=None)
+    d.pop('timeline',None)
+    d['wave']=[0]*32
     surf=cairo.ImageSurface(cairo.FORMAT_RGB24,width,height)
     draw(None,cairo.Context(surf));surf.write_to_png(str(root/'preview.png'));sys.exit()
 from Xlib import display as xd,Xatom
@@ -758,7 +996,7 @@ def pane(name,x,y,w,h):
     left,top=round(x*scale),round(y*scale)
     win.move(geo.x+left,geo.y+top)
     win.set_default_size(round(w*scale),round(h*scale))
-    win.add_events(Gdk.EventMask.BUTTON1_MOTION_MASK|Gdk.EventMask.SCROLL_MASK|Gdk.EventMask.BUTTON_PRESS_MASK|Gdk.EventMask.BUTTON_RELEASE_MASK)
+    win.add_events(Gdk.EventMask.BUTTON1_MOTION_MASK|Gdk.EventMask.SMOOTH_SCROLL_MASK|Gdk.EventMask.SCROLL_MASK|Gdk.EventMask.BUTTON_PRESS_MASK|Gdk.EventMask.BUTTON_RELEASE_MASK)
     def paint(widget,ctx):
         ctx.translate(-left,geo.y-widget.get_position()[1] if name=='Desktop' else -top)
         draw(widget,ctx)
@@ -768,7 +1006,9 @@ window=pane('Desktop',0,35,1200,H-35)
 layers['top']=pane('top',0,0,1200,35)
 layers['wheel']=pane('wheel',0,H*.514-222,340,444)
 layers['quick']=pane('quick',919,max(37,min(108,H-570))-1,272,516)
-layers['dock']=pane('dock',190,H-114,820,114)
+layers['dock']=pane('dock',190,H-245,820,245)
+layers['dock'].realize()
+layers['dock'].input_shape_combine_region(cairo.Region(cairo.RectangleInt(0,round(175*scale),round(820*scale),round(70*scale))))
 inbox.start()
 window.show();layers['top'].show()
 def reserve():
@@ -780,22 +1020,77 @@ def reserve():
     if regions.get(window) and regions.get(layers['top']) and os.environ.get('NOVA_READY'):
         Path(os.environ['NOVA_READY']).touch()
     return False
-window.get_screen().connect('monitors-changed',lambda *args:Gtk.main_quit())
+def reconfigure(*args):
+    if '--shell' in sys.argv:
+        (playing_file.parent/'reconfigure').touch()
+    Gtk.main_quit()
+window.get_screen().connect('monitors-changed',reconfigure)
 start()
+animation=effects.Motion(geo,bg,screen)
+playing_file=Path(os.environ.get('XDG_STATE_HOME',Path.home()/'.local/state'))/'nova-os'/('playing-'+str(os.getpid()))
+if '--shell' in sys.argv:
+    screen.connect('active-workspace-changed',animation.switch)
+    session_bus=Gio.bus_get_sync(Gio.BusType.SESSION,None)
+    session_bus.signal_subscribe('org.cinnamon.ScreenSaver','org.cinnamon.ScreenSaver','ActiveChanged',
+        '/org/cinnamon/ScreenSaver',None,Gio.DBusSignalFlags.NONE,lambda *args:animation.lock_changed(args[5]))
+def monitor_policy():
+    global gaming,on_battery,covered
+    was_covered=covered
+    on_battery=value('/sys/class/power_supply/AC*/online','1')=='0' or value('/sys/class/power_supply/BAT*/status')=='Discharging'
+    covered=False;game=None;local_game=None
+    current=screen.get_active_workspace()
+    enabled=config.get('gaming',True)
+    for win in screen.get_windows_stacked():
+        if win.is_skip_tasklist() or win.get_pid()==os.getpid():continue
+        x,y,w,h=win.get_geometry()
+        local=geo.x<=x+w/2<geo.x+width and geo.y<=y+h/2<geo.y+height
+        visible=current and win.is_visible_on_workspace(current) and not win.is_minimized()
+        if local:
+            if visible and (win.is_fullscreen() or win.is_maximized()):covered=True
+            if '--shell' in sys.argv:
+                index=next((i for i,a in enumerate(dock) if matches(a,win)),None)
+                dx=600 if index is None else 600+55*(index-(len(dock)-1)/2)
+                win.set_icon_geometry(geo.x+int((dx-17)*scale),geo.y+height-int(53*scale),int(34*scale),int(34*scale))
+        if enabled and runtime.game_process(win.get_pid(),config.get('games',[])):
+            game=win
+            if local and visible:local_game=win
+    if was_covered and not covered:window.queue_draw()
+    if gaming!=bool(game):
+        gaming=bool(game);animation.gaming=gaming;sync_theme()
+        d['gaming']=gaming;window.queue_draw()
+        if '--shell' in sys.argv:
+            if gaming:playing_file.touch()
+            else:playing_file.unlink(missing_ok=True)
+    animation.overlay(local_game.get_xid() if local_game and config.get('hud') else None,d)
+last_frame=last_sky=0
 def night_sky():
-    if config.get('live',True) and time.monotonic()%15<2.12:
-        window.queue_draw_area(round(299*scale),round(115*scale),round(349*scale),round(110*scale))
+    global last_frame,last_sky
+    now=time.monotonic()
+    if gaming or animation.locked or now-last_frame<(.32 if on_battery else .076):return True
+    last_frame=now
+    if not covered and config.get('live',True):
+        if now-last_sky> (.65 if on_battery else .21):
+            last_sky=now
+            window.queue_draw_area(0,int(125*scale),width,max(1,int((H-135)*scale)))
+        else:
+            window.queue_draw_area(int(731*scale),int((H*.475-126)*scale),int(182*scale),int(182*scale))
+            window.queue_draw_area(int(920*scale),int((max(37,min(108,H-570))+327)*scale),int(268*scale),int(28*scale))
+    if quick:layers['quick'].queue_draw()
     return True
-GLib.timeout_add(45,night_sky)
+GLib.timeout_add(40,night_sky)
 def wave_frame():
-    if d.get('playing'):
+    if d.get('playing') and not gaming and not animation.locked and (quick or not covered):
         window.queue_draw_area(int(997*scale),int((max(37,min(108,H-570))+306)*scale),int(117*scale),int(18*scale))
         if quick and not inbox.visible:layers['quick'].queue_draw_area(int(78*scale),int(342*scale),int(117*scale),int(18*scale))
     return True
 GLib.timeout_add(50,wave_frame)
 GLib.timeout_add(200,repaint_bar)
 GLib.timeout_add(700,reserve)
-GLib.timeout_add(16,tick)
+def adaptive_tick():
+    tick()
+    GLib.timeout_add(150 if animation.locked else 16 if opened or reveal or pressed_button else 80 if gaming else 40,adaptive_tick)
+    return False
+GLib.timeout_add(16,adaptive_tick)
 def periodic():
     global config
     try:
@@ -803,6 +1098,19 @@ def periodic():
         if newer!=config:
             config=newer;sync_theme();catalog()
     except (OSError,ValueError):pass
+    monitor_policy()
+    if animation.locked:return True
+    if external_display.name:
+        shared=Path(GLib.get_user_runtime_dir())/'nova-external-level'
+        try:
+            output,num=shared.read_text().split()
+            if output==external_display.name:external_display.level=int(num)
+        except (OSError,ValueError):pass
+    if covered or gaming:
+        layers['top'].queue_draw()
+        if layers['quick'].get_visible():layers['quick'].queue_draw()
+        if gaming and not covered:window.queue_draw_area(0,0,width,int(140*scale))
+        return True
     return refresh()
 GLib.timeout_add_seconds(1,periodic)
 Gtk.main()

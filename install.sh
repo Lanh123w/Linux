@@ -16,8 +16,9 @@ test -d /etc/lightdm
 packages=(python3-gi python3-gi-cairo python3-cairo python3-xlib python3-dbus gir1.2-gtk-3.0
  gir1.2-wnck-3.0 gir1.2-gstreamer-1.0 gstreamer1.0-x gstreamer1.0-plugins-good
  gstreamer1.0-plugins-base gnome-screenshot gnome-calendar libnotify-bin pulseaudio-utils
- bluez network-manager curl power-profiles-daemon mint-themes plymouth slick-greeter
+ ddcutil python3-pil bluez blueman ibus gir1.2-ibus-1.0 im-config network-manager curl power-profiles-daemon mint-themes plymouth slick-greeter
  fonts-dejavu-core xdg-user-dirs desktop-file-utils initramfs-tools)
+if [[ ! -x "$HOME/.local/opt/unikey/engine" ]];then packages+=(ibus-unikey);fi
 missing=()
 for pkg in "${packages[@]}";do
     if [[ $(dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null || :) != 'install ok installed' ]];then missing+=("$pkg");fi
@@ -58,6 +59,7 @@ if [[ ${1:-} == --check ]];then
 fi
 echo '3/4 • Cài NOVA, màn hình đăng nhập và hiệu ứng khởi động'
 bash install-visuals.sh
+sh setup-input.sh
 echo '4/4 • Cài nút chuyển đổi, phím tắt và chọn phiên NOVA'
 /usr/local/share/nova/start.sh --install
 for helper in panel-button.py shortcuts.py register-chrome.py;do python3 -B "$helper";done

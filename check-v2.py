@@ -1,0 +1,75 @@
+"""Offline regression checks. Does not change the session, radios or keyboard."""
+import tempfile,os,time
+from pathlib import Path
+from unittest.mock import patch
+import gi,cairo
+gi.require_version('Gtk','3.0')
+gi.require_version('GdkPixbuf','2.0')
+gi.require_version('Gdk','3.0')
+from gi.repository import GLib,GdkPixbuf
+import input_mode,connections,aurora,runtime,effects
+
+with tempfile.TemporaryDirectory() as tmp:
+    path=Path(tmp)
+    with patch.object(input_mode,'flag',path/'en'),patch.object(GLib,'get_user_runtime_dir',return_value=tmp):
+        name='xkb:us::eng'
+        def command(*args):
+            global name
+            if len(args)==3:name=args[2]
+            return name
+        with patch.object(input_mode,'read',command):
+            keyboard=input_mode.Keyboard()
+            keyboard.engine=lambda:name
+            keyboard.sync()
+            assert name=='Unikey'
+            input_mode.toggle();keyboard.sync()
+            assert keyboard.status.read_text()=='xkb:us::eng'
+            input_mode.toggle();keyboard.sync()
+            assert name=='Unikey'
+            name='xkb:us::eng'
+            keyboard.sync()
+            assert name=='Unikey'
+    print('PASS input recovery and explicit EN')
+    with patch.object(runtime,'apply') as apply,patch.object(runtime,'patch',return_value=[]),patch.object(runtime,'game_shift_supported',return_value=True),patch.object(runtime,'read',side_effect=['balanced','performance']),patch.object(runtime,'change_profile') as change:
+        game=runtime.Game(path);game.begin(True)
+        assert game.active and game.file.exists()
+        game.end()
+        assert [args.args[0] for args in change.call_args_list]==['performance','balanced']
+        assert not game.active and not game.file.exists()
+        apply.assert_called_with([],True)
+    print('PASS gaming profile lifecycle')
+    row='*:87:WPA2:12:34:56:78:90:AB:Test:Network'
+    with patch.object(connections,'cli',side_effect=['enabled',row]):
+        assert connections.wifi()==[('Test:Network','Đã kết nối','12:34:56:78:90:AB',True,'WPA2')]
+    devices=connections.Devices()
+    devices.rows=list(range(16));devices.move(3);assert devices.page==2
+    devices.move(-1);assert devices.page==1
+    print('PASS Wi-Fi parsing and pagination')
+    canvas=cairo.ImageSurface(cairo.FORMAT_RGB24,1200,675)
+    c=cairo.Context(canvas)
+    core=aurora.Core()
+    for t in [0,1,2,3]:
+        aurora.sky(c,675,t,7+t*4,(0,0),t==3)
+        core.paint(c,822,310,t,dict(nums=[10,80],temp=45+t*15),t==3,(.2,.5))
+    assert abs(core.phase[1]-3.14159)>core.phase[0]>0
+    print('PASS sky and temperature animation')
+    class Workspace:
+        def __init__(self,n):self.n=n
+        def get_number(self):return self.n
+    class Screen:
+        def get_active_workspace(self):return Workspace(1)
+        def get_windows_stacked(self):return []
+    class Geometry:
+        width,height=1920,1080
+    screen=Screen()
+    anim=effects.Motion(Geometry(),GdkPixbuf.Pixbuf.new_from_file('city.png'),screen)
+    names=[]
+    def render(fn,duration):
+        names.append(fn.__name__)
+        for p in [0,.25,.5,.75,1]:fn(c,p)
+    anim.animate=render
+    anim.lock_changed(GLib.Variant('(b)',(True,)))
+    anim.lock_changed(GLib.Variant('(b)',(False,)))
+    anim.switch(screen,Workspace(0))
+    assert names==['portal','cube']
+    print('PASS unlock and workspace frames')

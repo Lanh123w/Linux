@@ -47,6 +47,28 @@ def frame(i):
     # Two counterbalanced light trails orbit a slowly settling lens.
     show=ramp(t,0,.065)*fade
     glow(-35,-7,114,BLUE,.22*show);glow(39,16,92,VIOLET,.16*show)
+    # Three tilted orbital planes with a shared luminous horizon.
+    for layer in range(3):
+        c.save()
+        c.rotate((layer-1)*.54+.16*sin(t*2*pi))
+        c.scale(1,.32+layer*.085)
+        r=110+layer*11
+        a=t*2*pi*(1 if layer%2 else -1)+layer*2.09
+        col=(CYAN,BLUE,VIOLET)[layer]
+        c.arc(0,0,r,0,2*pi);c.set_line_width(1.15)
+        c.set_source_rgba(*col,.28*show);c.stroke()
+        for j in range(26):
+            b=a-j*.055
+            c.arc(0,0,r,b-.055,b)
+            c.set_line_width(2.3);c.set_source_rgba(*col,show*(1-j/26)**2);c.stroke()
+        glow(r*cos(a),r*sin(a),14,col,show)
+        glow(r*cos(a),r*sin(a),5,WHITE,show)
+        c.restore()
+    for j in range(64):
+        a=j*2.39996
+        r=48+(j*53%102)+24*t
+        glow(r*cos(a)*1.38,r*sin(a)*.62,1+j%3,CYAN if j%3 else VIOLET,
+             show*(.4+.35*sin(2*pi*t+j)))
     radius=72+12*(1-ramp(t,0,.35))
     c.arc(0,0,radius,0,2*pi);c.set_source_rgba(.33,.52,.95,.23*show);c.set_line_width(1.25);c.stroke()
     phase=pi*(3.35*t+.84*ramp(t,0,.35)-.58)

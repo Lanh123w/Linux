@@ -23,7 +23,11 @@ def wait(seconds=.4):
 def event(x,y):
     return SimpleNamespace(x_root=geo.x+x*scale,y_root=geo.y+y*scale)
 def tap(win,x,y):
-    e=event(x,y);press(win,e);click(win,e);wait()
+    e=event(x,y)
+    assert press(win,e)
+    assert click(win,e)
+    assert click(win,e)  # A repeated release must not trigger a second action.
+    wait()
 def test():
     global prefs
     with TemporaryDirectory() as directory:
@@ -44,6 +48,14 @@ def test():
         current=idx
         scroll(window,SimpleNamespace(direction=Gdk.ScrollDirection.DOWN))
         assert idx==(current+1)%len(apps)
+        scroll(window,SimpleNamespace(direction=Gdk.ScrollDirection.UP))
+        assert idx==current
+        for dy,expected in [(.4,0),(.4,1),(0,1),(-.8,0)]:
+            scroll_event=Gdk.Event.new(Gdk.EventType.SCROLL)
+            scroll_event.direction=Gdk.ScrollDirection.SMOOTH
+            scroll_event.delta_y=dy
+            scroll(window,scroll_event)
+            assert idx==(current+expected)%len(apps)
         for k in 'chrome':key(window,SimpleNamespace(keyval=ord(k)))
         assert query=='chrome' and filtered()
         key(window,SimpleNamespace(keyval=Gdk.KEY_Escape))
@@ -93,6 +105,8 @@ assert d['nums'][1] is None or 0<=d['nums'][1]<=100
 print('GPU',d['gpu_label'],d['nums'][1],d.get('discrete'))
 # Verify system control routing without changing network or power states.
 commands=[]
+wifi_networks=lambda:commands.append(('cinnamon-settings','network'))
+bluetooth_devices=lambda:commands.append(('blueman-manager',))
 has_gmax=True
 fan_control=lambda key:commands.append(('powerprofilesctl','set',key))
 run=lambda *args:commands.append(args)
@@ -102,7 +116,14 @@ refresh();wait()
 base=max(37,min(108,H-570))
 for x,y in [(960,70),(1023,70),(1020,154),(1020,191),(1110,236)]:
     tap(layers['quick'],x,base+y)
-assert [cmd[0] for cmd in commands]==['nmcli','bluetoothctl','gdbus','pactl','powerprofilesctl'],commands
+assert [cmd[0] for cmd in commands]==['cinnamon-settings','blueman-manager','gdbus','pactl','powerprofilesctl'],commands
+assert commands[0]==('cinnamon-settings','network')
+right=event(960,base+70)
+right.button=3
+press(layers['quick'],right)
+click(layers['quick'],right)
+click(layers['quick'],right)
+assert len(commands)==6 and commands[-1]==('nmcli','radio','wifi','off' if d.get('wifi') else 'on')
 print('PASS control routing (mock)')
 assert any(fn==notifications for _,_,_,_,fn in regions[window])
 assert any(fn==preferences for _,_,_,_,fn in regions[window])
@@ -135,3 +156,26 @@ print('PASS fan profile routes')
 tap(window,1012,base+374)
 assert commands[-1]==('powerprofilesctl','set','g-max')
 print('PASS G MAX')
+
+# A modal dialog must close once, even if GTK repeats the release.
+for xpos,title in [(470,'NOVA • Tìm nhanh'),(60,'NOVA • Cá nhân hóa')]:
+    opened_titles=[]
+    def dismiss_test_dialog():
+        for item in Gtk.Window.list_toplevels():
+            if isinstance(item,Gtk.Dialog) and item.get_visible():
+                opened_titles.append(item.get_title())
+                item.response(Gtk.ResponseType.CANCEL)
+        return True
+    timer=GLib.timeout_add(120,dismiss_test_dialog)
+    top=layers['top']
+    for kind,signal in [(Gdk.EventType.BUTTON_PRESS,'button-press-event'),
+                        (Gdk.EventType.BUTTON_RELEASE,'button-release-event'),
+                        (Gdk.EventType.BUTTON_RELEASE,'button-release-event')]:
+        ev=Gdk.Event.new(kind)
+        ev.button=1
+        ev.x_root=geo.x+xpos*scale
+        ev.y_root=geo.y+17*scale
+        assert top.emit(signal,ev)
+    GLib.source_remove(timer)
+    assert opened_titles==[title],opened_titles
+    print('PASS single dialog',title)

@@ -161,7 +161,7 @@ def waveform():
     while True:
         proc=None
         try:
-            if data.get('playing'):
+            if data.get('playing') and not data.get('gaming'):
                 sink=read('pactl','get-default-sink')
                 if not sink:continue
                 args=['parec','--raw','--format=s16le','--rate=16000','--channels=1','--latency-msec=45','--device='+sink+'.monitor','--client-name=NOVA Visualizer']
@@ -172,7 +172,7 @@ def waveform():
                 proc=subprocess.Popen(args,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0)
                 check=time.monotonic()+3
                 stream=b''
-                while data.get('playing') and proc.poll() is None:
+                while data.get('playing') and not data.get('gaming') and proc.poll() is None:
                     if time.monotonic()>check:
                         if read('pactl','get-default-sink')!=sink:break
                         check=time.monotonic()+3

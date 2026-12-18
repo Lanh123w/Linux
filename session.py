@@ -1,4 +1,5 @@
 """Manage Cinnamon panel state independently of the renderer."""
+import runtime,input_mode
 import os, sys, signal, subprocess, fcntl, json, time
 from pathlib import Path
 from gi.repository import Gio
@@ -15,6 +16,9 @@ def restore():
     if backup.exists():
         previous=json.loads(backup.read_text())
         if isinstance(previous,dict):
+            runtime.apply(previous.get('changes',[]),True)
+            if background.get_string('picture-uri').startswith((root/'lock-art').as_uri()+'/'):
+                background.set_string('picture-uri',previous.get('nova_bg',wallpaper))
             if settings.get_string('alttab-switcher-style')=='coverflow':
                 settings.set_string('alttab-switcher-style',previous['style'])
                 Gio.Settings.sync()
@@ -55,6 +59,8 @@ except BlockingIOError:
     if '--login' not in sys.argv:stop.touch()
     sys.exit()
 stop.unlink(missing_ok=True)
+reconfigure=state/'reconfigure'
+reconfigure.unlink(missing_ok=True)
 restore()
 if '--restore' in sys.argv:sys.exit()
 def quit_signal(*args):stop.touch()
@@ -65,7 +71,10 @@ from gi.repository import Gdk
 display=Gdk.Display.get_default()
 children=[]
 signals=[]
-with open(state/'nova.log','w') as log:
+keyboard=input_mode.Keyboard()
+game=runtime.Game(state)
+art=runtime.ScreenArt(root,wallpaper)
+with open(state/'renderer.log','w') as log:
     try:
         seen=set()
         for i in range(display.get_n_monitors()):
@@ -82,17 +91,37 @@ with open(state/'nova.log','w') as log:
         if not children or not all(f.exists() for f in signals):sys.exit('Không thể mở đủ màn hình NOVA')
         prev=list(settings.get_strv(key))
         tmp=backup.with_suffix('.tmp')
-        tmp.write_text(json.dumps(dict(panels=prev,old_bg=background.get_string('picture-uri'),nova_bg=wallpaper,style=settings.get_string('alttab-switcher-style'))));tmp.replace(backup)
+        changes=runtime.patch(runtime.desired(root))
+        tmp.write_text(json.dumps(dict(panels=prev,changes=changes,old_bg=background.get_string('picture-uri'),nova_bg=wallpaper,style=settings.get_string('alttab-switcher-style'))));tmp.replace(backup)
+        runtime.apply(changes)
         background.set_string('picture-uri',wallpaper)
         settings.set_string('alttab-switcher-style','coverflow')
         if not settings.set_strv(key,[]):raise RuntimeError('Không thể tạm ẩn panel')
         Gio.Settings.sync()
-        while all(c.poll() is None for c in children) and not stop.exists():time.sleep(.15)
+        last=0
+        while all(c.poll() is None for c in children) and not stop.exists():
+            if time.monotonic()-last>=1:
+                last=time.monotonic();art.poll()
+                if not art.active:keyboard.sync()
+                gaming=any((state/('playing-'+str(child.pid))).exists() for child in children)
+                if gaming and not game.active:
+                    try:cfg=json.loads((Path.home()/'.config/nova-os/settings.json').read_text())
+                    except (OSError,ValueError):cfg={}
+                    game.begin(cfg.get('auto_gmax',False))
+                elif not gaming and game.active:game.end()
+            time.sleep(.15)
     finally:
         for child in children:
             if child.poll() is None:child.terminate()
         for child in children:
             try:child.wait(3)
             except subprocess.TimeoutExpired:child.kill();child.wait()
+        for child in children:(state/('playing-'+str(child.pid))).unlink(missing_ok=True)
+        art.reset()
+        game.end()
         restore()
         for f in signals:f.unlink(missing_ok=True)
+if reconfigure.exists() and not stop.exists():
+    time.sleep(1)
+    if not stop.exists():
+        os.execv(sys.executable,[sys.executable,'-B',str(root/'session.py'),'--login'])

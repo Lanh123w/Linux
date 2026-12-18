@@ -1,5 +1,7 @@
 #!/bin/sh
 export NOVA_LOGIN=1
+export GTK_IM_MODULE=ibus QT_IM_MODULE=ibus XMODIFIERS=@im=ibus
+export IBUS_COMPONENT_PATH=/usr/share/ibus/component:"$HOME/.local/share/ibus/component"
 export XDG_CONFIG_DIRS="/usr/local/share/nova/xdg:${XDG_CONFIG_DIRS:-/etc/xdg}"
 export XDG_CURRENT_DESKTOP=X-Cinnamon
 exec /usr/bin/cinnamon-session-cinnamon
