@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Desktop
+Exec=/usr/local/share/nova/start.sh --login
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=3
+NoDisplay=true

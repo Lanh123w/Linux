@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=NOVA OS
+Comment=NOVA Cyberpunk on Cinnamon X11
+Type=Application
+Exec=/usr/local/bin/nova-login
+TryExec=/usr/local/bin/nova-login

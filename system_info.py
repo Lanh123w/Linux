@@ -1,0 +1,195 @@
+import subprocess, shutil, glob, time, threading, collections, os
+from pathlib import Path
+
+def read(*args):
+    try:
+        return subprocess.check_output(args,stderr=subprocess.DEVNULL,timeout=2,text=True,env=dict(os.environ,LC_ALL='C')).strip()
+    except (OSError,subprocess.SubprocessError):
+        return ''
+
+def value(pattern,default=''):
+    for path in glob.glob(pattern):
+        try: return Path(path).read_text().strip()
+        except OSError: pass
+    return default
+
+data={}
+history=[collections.deque(maxlen=45) for i in range(3)]
+def monitor():
+    old=idle=0
+    while True:
+        try:
+            ticks=list(map(int,value('/proc/stat').splitlines()[0].split()[1:9]))
+            total=sum(ticks)
+            cpu=round(100*(1-(ticks[3]-idle)/max(1,total-old)))
+            old,idle=total,ticks[3]
+            mem={l.split()[0]:int(l.split()[1]) for l in value('/proc/meminfo').splitlines()}
+            data['swap']=((mem['SwapTotal:']-mem['SwapFree:'])/1048576,mem['SwapTotal:']/1048576)
+            ram=round(100*(1-mem['MemAvailable:']/mem['MemTotal:']))
+            gpu=rtx_reading()
+            temp=next((int(value(str(f.with_name('temp')),'0'))//1000 for f in Path('/sys/class/thermal').glob('thermal_zone*/type') if value(str(f))=='x86_pkg_temp'),0)
+            usage=int(gpu[0]) if gpu[0].isdigit() else data.get('busy')
+            data['gpu_label']='RTX' if usage is not None else 'RTX'
+            nums=[cpu,usage,ram]
+            for h,n in zip(history,nums): h.append(n or 0)
+            volume=read('pactl','get-sink-volume','@DEFAULT_SINK@').split('%')[0].split()
+            bright=read(*power,brightness+'GetPercentage').split(' ')[-1].rstrip(',)')
+            maximum='100'
+            music,playing,art=player()
+            fans=[value(str(f)) for f in sorted(Path('/sys/class/hwmon').glob('hwmon*/fan*_input'))]
+            data.update(nums=nums,temp=temp or '—',gpu_temp=gpu[1].strip() if len(gpu)>1 and gpu[1].strip().isdigit() else '—',fans=[v for v in fans if v.isdigit()][:2],
+              wifi=read('nmcli','radio','wifi')=='enabled',bt='Powered: yes' in read('bluetoothctl','show'),
+              battery=value('/sys/class/power_supply/BAT*/capacity'),
+              volume=int(volume[-1]) if volume and volume[-1].isdigit() else None,
+              bright=round(100*int(bright)/int(maximum)) if bright and maximum and int(maximum) else None,
+              music=music,cover=load_cover(art,music),
+              playing=playing,save=read('powerprofilesctl','get')=='power-saver')
+        except (ValueError,IndexError,KeyError,ZeroDivisionError): pass
+        time.sleep(1)
+
+def weather():
+    while True:
+        result=read('curl','-fsS','https://wttr.in/Ho+Chi+Minh?format=%t')
+        if '°' in result: data['weather']=result[:8].replace('+','')
+        time.sleep(1800)
+
+def start():
+    for f in (gpu_monitor,monitor,weather,waveform): threading.Thread(target=f,daemon=True).start()
+
+def player(command=None,seek=None):
+    import dbus
+    bus=dbus.SessionBus(private=True)
+    try:
+        names=[name for name in bus.list_names() if name.startswith('org.mpris.MediaPlayer2.')]
+        for name in names:
+            obj=bus.get_object(name,'/org/mpris/MediaPlayer2')
+            iface='org.mpris.MediaPlayer2.Player'
+            props=dbus.Interface(obj,'org.freedesktop.DBus.Properties').GetAll(iface,timeout=1)
+            if props.get('PlaybackStatus')=='Playing' or name==names[-1]:
+                meta=props.get('Metadata',{})
+                track=(str(name),str(meta.get('mpris:trackid','')),str(meta.get('xesam:title','')))
+                length=int(meta.get('mpris:length',0))
+                position=int(props.get('Position',0))
+                if seek is not None:
+                    if track!=seek[0] or not props.get('CanSeek') or length<=0:
+                        raise RuntimeError('Không thể tua mục này')
+                    target=min(length-1,max(0,int(seek[1]*length)))
+                    interface=dbus.Interface(obj,iface)
+                    if track[1] and not track[1].endswith('/NoTrack'):
+                        interface.SetPosition(dbus.ObjectPath(track[1]),dbus.Int64(target),timeout=2)
+                    else:
+                        interface.Seek(dbus.Int64(target-position),timeout=2)
+                    position=target
+                if command:
+                    getattr(dbus.Interface(obj,iface),command)(timeout=2)
+                if not command:
+                    data['timeline']=(track,position,length,time.monotonic(),float(props.get('Rate',1)) if props.get('PlaybackStatus')=='Playing' else 0,bool(props.get('CanSeek')))
+                return str(meta.get('xesam:title',''))+'|'+', '.join(meta.get('xesam:artist',[])),props.get('PlaybackStatus')=='Playing',str(meta.get('mpris:artUrl',''))
+    except dbus.DBusException:
+        if command or seek is not None:raise
+    finally:bus.close()
+    data.pop('timeline',None)
+    if command or seek is not None:raise RuntimeError('Chưa có trình phát')
+    return '',False,''
+power=['gdbus','call','--session','--dest','org.cinnamon.SettingsDaemon.Power','--object-path','/org/cinnamon/SettingsDaemon/Power','--method']
+brightness='org.cinnamon.SettingsDaemon.Power.Screen.'
+
+def rtx_reading():
+    if not Path('/proc/driver/nvidia/version').exists():return ['']
+    rows=read('nvidia-smi','--query-gpu=name,utilization.gpu,temperature.gpu','--format=csv,noheader,nounits')
+    for row in rows.splitlines():
+        fields=[v.strip() for v in row.split(',')]
+        if len(fields)==3 and 'RTX 3050' in fields[0]:
+            return fields[1:]
+    return ['']
+
+def gpu_monitor():
+    while True:
+        for device in Path('/sys/bus/pci/devices').glob('*'):
+            if value(str(device/'vendor'))!='0x10de' or value(str(device/'device')) not in ('0x25ec','0x25ac'):continue
+            status=value(str(device/'power/runtime_status'))
+            data['discrete']='RTX 3050'+(' • ngủ' if status=='suspended' else ' • '+(status or '—'))
+            busy=value(str(device/'gpu_busy_percent'))
+            data['busy']=int(busy) if busy.isdigit() else None
+        time.sleep(3)
+
+
+# Runs on the telemetry worker, never in the GTK paint callback.
+_art_cache=(None,None,0)
+def load_cover(uri,track):
+    global _art_cache
+    from urllib.parse import urlsplit,unquote
+    import gi
+    gi.require_version('GdkPixbuf','2.0')
+    from gi.repository import GdkPixbuf,GLib
+    if not uri:
+        _art_cache=(None,None,0)
+        return None
+    key=(uri,track)
+    try:
+        parts=urlsplit(uri)
+        if parts.scheme=='file' and parts.netloc in ('','localhost'):
+            path=Path(unquote(parts.path))
+            info=path.stat()
+            if not path.is_file() or info.st_size>8388608:return None
+            key+=(info.st_mtime_ns,info.st_ino)
+        elif parts.scheme!='https':return None
+        if key==_art_cache[0] and (_art_cache[1] is not None or time.monotonic()<_art_cache[2]):
+            return _art_cache[1]
+        if parts.scheme=='file':
+            raw=path.read_bytes()
+        else:
+            raw=subprocess.check_output(['curl','-q','-fsSL','--proto','=https','--max-time','3','--max-filesize','8388608','--',uri],timeout=4,stderr=subprocess.DEVNULL)
+        loader=GdkPixbuf.PixbufLoader.new()
+        def resize(loader,w,h):
+            ratio=min(1,512/max(1,w,h))
+            loader.set_size(max(1,round(w*ratio)),max(1,round(h*ratio)))
+        loader.connect('size-prepared',resize)
+        loader.write(raw)
+        loader.close()
+        image=loader.get_pixbuf()
+    except (ValueError,OSError,GLib.Error,subprocess.SubprocessError):
+        image=None
+    _art_cache=(key,image,time.monotonic()+12)
+    return image
+
+def waveform():
+    """Measure output peaks in memory. No microphone or audio files."""
+    import array,math,select,json
+    bars=collections.deque([0.0]*32,maxlen=32)
+    while True:
+        proc=None
+        try:
+            if data.get('playing'):
+                sink=read('pactl','get-default-sink')
+                if not sink:continue
+                args=['parec','--raw','--format=s16le','--rate=16000','--channels=1','--latency-msec=45','--device='+sink+'.monitor','--client-name=NOVA Visualizer']
+                inputs=json.loads(read('pactl','-f','json','list','sink-inputs') or '[]')
+                active=[i for i in inputs if not i.get('corked') and 'chrom' in i.get('properties',{}).get('application.name','').lower()]
+                if len(active)==1 and 'chrom' in data.get('timeline',(('','', ''),))[0][0]:
+                    args.append('--monitor-stream='+str(active[0]['index']))
+                proc=subprocess.Popen(args,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0)
+                check=time.monotonic()+3
+                stream=b''
+                while data.get('playing') and proc.poll() is None:
+                    if time.monotonic()>check:
+                        if read('pactl','get-default-sink')!=sink:break
+                        check=time.monotonic()+3
+                    if not select.select([proc.stdout],[],[],.5)[0]:break
+                    chunk=proc.stdout.read(4096)
+                    if not chunk:break
+                    stream+=chunk
+                    while len(stream)>=1024:
+                        samples=array.array('h',stream[:1024]);stream=stream[1024:]
+                        rms=math.sqrt(sum(x*x for x in samples)/len(samples))
+                        bars.append(max(0,min(1,(20*math.log10(max(1,rms)/32768)+55)/48)))
+                        data['wave']=tuple(bars)
+        except (OSError,ValueError,KeyError):pass
+        finally:
+            if proc:
+                proc.terminate()
+                try:proc.wait(1)
+                except subprocess.TimeoutExpired:proc.kill();proc.wait()
+            bars=collections.deque([0.0]*32,maxlen=32)
+            data['wave']=tuple(bars)
+            time.sleep(.4)

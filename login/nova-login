@@ -1,0 +1,5 @@
+#!/bin/sh
+export NOVA_LOGIN=1
+export XDG_CONFIG_DIRS="/usr/local/share/nova/xdg:${XDG_CONFIG_DIRS:-/etc/xdg}"
+export XDG_CURRENT_DESKTOP=X-Cinnamon
+exec /usr/bin/cinnamon-session-cinnamon
