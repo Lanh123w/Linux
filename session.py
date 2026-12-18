@@ -94,6 +94,12 @@ def share_wallpaper(file):
 with open(state/'renderer.log','w') as log, pixel_buffer() as pixels:
     try:
         shared=share_wallpaper(pixels)
+        try:preferred=json.loads((Path.home()/'.config/nova-os/settings.json').read_text()).get('primary_output')
+        except (OSError,ValueError):preferred=None
+        monitors=[display.get_monitor(i) for i in range(display.get_n_monitors())]
+        main=next((m for m in monitors if preferred and m.get_model()==preferred),
+                  display.get_primary_monitor() or monitors[0])
+        main_rect=main.get_geometry()
         seen=set()
         for i in range(display.get_n_monitors()):
             rect=display.get_monitor(i).get_geometry()
@@ -103,7 +109,9 @@ with open(state/'renderer.log','w') as log, pixel_buffer() as pixels:
             ready.unlink(missing_ok=True)
             signals.append(ready)
             env=dict(os.environ,NOVA_PIXELS=shared,NOVA_READY=str(ready),NOVA_MONITOR=str(i))
-            children.append(subprocess.Popen([sys.executable,'-B',str(root/'nova.py'),'--shell'],env=env,pass_fds=(pixels.fileno(),),stdout=log,stderr=log))
+            args=[sys.executable,'-B',str(root/'nova.py'),'--shell']
+            if (rect.x,rect.y)!=(main_rect.x,main_rect.y):args.append('--wallpaper')
+            children.append(subprocess.Popen(args,env=env,pass_fds=(pixels.fileno(),),stdout=log,stderr=log))
         pixels.close()
         deadline=time.monotonic()+15
         while not all(f.exists() for f in signals) and all(c.poll() is None for c in children) and time.monotonic()<deadline:time.sleep(.1)

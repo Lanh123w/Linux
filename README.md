@@ -1,6 +1,6 @@
 # NOVA OS 2 • Cyberpunk
 
-NOVA dùng phiên Cinnamon X11 và Muffin của Mint 22.3. Mỗi màn hình có một desktop, thanh trạng thái, launcher, dock và bảng Quick Settings riêng. Màu neon, giao diện kính, tốc độ và thứ tự dock được lưu chung. Các cửa sổ ứng dụng tiếp tục hoạt động theo bố cục màn hình mở rộng của Linux.
+NOVA dùng phiên Cinnamon X11 và Muffin của Mint 22.3. Chỉ màn hình chính NOVA hiện thanh trên, widget, Dock và Quick Settings. Màn phụ hiển thị hình nền tĩnh và mở menu vòng cung khi rê chuột sát mép trái. Màu neon, giao diện kính, tốc độ và thứ tự dock được lưu chung. Các cửa sổ ứng dụng tiếp tục hoạt động theo bố cục màn hình mở rộng của Linux.
 
 ![Giao diện NOVA OS](preview.png)
 
@@ -31,10 +31,16 @@ git clone https://github.com/Lanh123w/Linux.git && cd Linux && bash install.sh
 
 Bản xem trước mô phỏng 90 khung hình. Plymouth điều khiển tốc độ và thời lượng thực tế. Máy khởi động nhanh có thể chỉ hiện một phần. Cần chế độ khởi động đồ họa với tùy chọn `splash`.
 
+## Chọn màn hình chính và cài Cốc Cốc
+
+Bấm logo NOVA → Cá nhân hóa → Màn hình chính NOVA. Chọn màn laptop, màn rời hoặc theo Linux Mint rồi lưu. Cũng có thể bấm chuột phải trên nền màn phụ để mở tùy chọn này. NOVA tự nạp lại giao diện và lưu tên cổng màn hình trong `~/.config/nova-os/settings.json`. Khi thiếu màn đã chọn, NOVA dùng màn chính của Mint. Khi cắm lại đúng cổng, NOVA ưu tiên màn đã chọn trước đó.
+
+Cài tùy chọn [Cốc Cốc cho Linux](https://coccoc.com/download/linux) trên Mint amd64 bằng `bash install-coccoc.sh`. Trình duyệt xuất hiện trong menu ứng dụng với tên Coc Coc Browser.
+
 ## Trên máy đã cài
 
 - Từ Cinnamon, bấm biểu tượng **N** trên panel, hoặc mở **NOVA OS ↔ Cinnamon** ở Desktop hay menu.
-- Từ NOVA, bấm **⇄ Về Cinnamon** dưới ô nhạc trong **Quick Settings** trên một trong hai màn hình để chuyển cả hai. Khi đăng nhập, chọn **NOVA OS** hoặc **Cinnamon**.
+- Từ NOVA, bấm **⇄ Về Cinnamon** dưới ô nhạc trong **Quick Settings** trên màn chính để chuyển cả hai. Khi đăng nhập, chọn **NOVA OS** hoặc **Cinnamon**.
 - Khi Cinnamon báo thay đổi màn hình, NOVA tự tạo lại giao diện theo bố cục mới.
 - Khôi phục từ Terminal nếu có sự cố bằng `/usr/local/share/nova/start.sh --restore`. Tệp phục hồi nằm tại ~/.local/state/nova-os/restore.json. Nhật ký là nova.log trong cùng thư mục. Không xóa các tệp này khi chạy.
 - Lối tắt của bộ cài tự động dùng bản tại /usr/local/share/nova. Giữ thư mục Git để cập nhật hoặc khôi phục giao diện về sau.

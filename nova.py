@@ -30,11 +30,12 @@ screen=Wnck.Screen.get_default()
 screen.force_update()
 import aurora,connections,effects,runtime,input_mode
 from system_info import value
+secondary='--wallpaper' in sys.argv
 devices=connections.Devices()
-external_display=effects.Brightness()
+external_display=None if secondary else effects.Brightness()
 core=aurora.Core()
 popup_frost=None
-frost=aurora.glass(background_surface)
+frost=None if secondary else aurora.glass(background_surface)
 gaming=on_battery=covered=False
 trail=[];wheel_apps=[];grabbed=None
 thumb=None;thumb_name=None;thumb_since=0
@@ -66,6 +67,21 @@ def preferences():
     dialog.add_buttons('Hủy',Gtk.ResponseType.CANCEL,'Lưu trên cả hai màn hình',Gtk.ResponseType.OK)
     content=dialog.get_content_area()
     content.set_spacing(14);content.set_border_width(22)
+    output=Gtk.ComboBoxText()
+    output.append('auto','Theo màn hình chính của Linux Mint')
+    for i in range(display.get_n_monitors()):
+        m=display.get_monitor(i)
+        rect=m.get_geometry()
+        name=m.get_model()
+        if name:
+            kind='Laptop' if name.startswith(('eDP','LVDS')) else 'Màn rời'
+            output.append(name,f'{kind}  •  {name}  ({rect.width} × {rect.height})')
+    previous=config.get('primary_output','auto')
+    if not output.set_active_id(previous):
+        output.append(previous,previous+'  •  chưa kết nối')
+        output.set_active_id(previous)
+    content.add(Gtk.Label(label='Màn hình chính NOVA'))
+    content.add(output)
     choice=Gtk.ComboBoxText()
     for name,*_ in palettes:choice.append_text(name)
     choice.set_active(config.get('palette',0))
@@ -88,8 +104,11 @@ def preferences():
     if dialog.run()==Gtk.ResponseType.OK:
         config.update({key:opt.get_active() for key,opt in options.items()})
         config['games']=[v.strip().casefold() for v in extra.get_text().split(',') if v.strip()]
+        config['primary_output']=output.get_active_id()
         config.update(palette=choice.get_active(),speed=int(speed.get_value()),live=live.get_active())
         save()
+        if previous!=config['primary_output'] and '--shell' in sys.argv:
+            GLib.idle_add(reconfigure)
     dialog.destroy()
 sync_theme()
 def catalog(*a):
@@ -320,6 +339,9 @@ def draw(widget,ctx):
         panel_brand(c)
         return
     hits.clear()
+    if secondary:
+        if widget is layers.get('wheel') and reveal:wheel()
+        return
     now=datetime.datetime.now()
     if widget not in layers.values():
         live=config.get('live',True) and not gaming
@@ -808,7 +830,7 @@ def begin_press(w,e):
     global drag
     global press_point,scrub
     scrub=None
-    if w in (window,layers['quick']) and not inbox.visible and not devices.kind and getattr(e,'button',1)==1:
+    if not secondary and w in (window,layers['quick']) and not inbox.visible and not devices.kind and getattr(e,'button',1)==1:
         x=(e.x_root-geo.x)/scale
         y=(e.y_root-geo.y)/scale-max(37,min(108,H-570))
         if 940<=x<=1170 and 327<=y<=359:
@@ -823,7 +845,7 @@ def begin_press(w,e):
         xx,yy=(e.x_root-geo.x)/scale,(e.y_root-geo.y)/scale
         grabbed=next((a for ax,ay,a in wheel_apps if abs(ax-xx)<23 and abs(ay-yy)<23),None)
     press_point=(e.x_root,e.y_root)
-    drag=dock_index(e)
+    drag=None if secondary else dock_index(e)
 def click(w,e):
     global pressed_button
     # Consume the press before a modal dialog starts a nested GTK event loop.
@@ -839,6 +861,10 @@ def dispatch_click(w,e):
         target=(scrub[0],fraction(e))
         scrub=None
         threading.Thread(target=commit_seek,args=(target,),daemon=True).start()
+        return
+    if secondary and w is window:
+        if getattr(e,'button',1)==3:preferences()
+        else:close_menu()
         return
     if w is window and getattr(e,'button',1)==3 and press_point and not (
             930<=(e.x_root-geo.x)/scale<=1053 and
@@ -908,7 +934,7 @@ def tick():
     if 0<=x<9 and 0<=y<H and not opened and (old[0]>=9 or old[0]<0):open_menu()
     if opened and old!=hover and (x>344 or x<0) and 0<=old[0]<=344:
         if not layers['wheel'].get_window() or not (layers['wheel'].get_window().get_device_position(pointer)[3] & Gdk.ModifierType.BUTTON1_MASK):close_menu()
-    if 1185<x<1200 and 0<=y<8 and not quick and old[1]>=8:settings()
+    if not secondary and 1185<x<1200 and 0<=y<8 and not quick and old[1]>=8:settings()
     if quick and not scrub and old!=hover and (x<0 or x>1200 or y<0 or y>H):quick=False
     global popup_frost
     if not quick:
@@ -919,7 +945,7 @@ def tick():
     if layers:
         layers['quick'].set_visible(quick)
         layers['wheel'].set_visible(opened or reveal>0)
-        if 0<x<1200 and (H-6<y<H or (pressed_button and grabbed and y>H-100)):layers['dock'].show()
+        if not secondary and 0<x<1200 and (H-6<y<H or (pressed_button and grabbed and y>H-100)):layers['dock'].show()
         elif y<H-118 or x<0 or x>1200:layers['dock'].hide()
     anim=reveal!=int(opened) or offset!=0
     reveal=max(0,min(1,reveal+(.115 if opened else -.115)*config.get('speed',100)/100))
@@ -932,6 +958,7 @@ def tick():
             anim=True
     else:trail.clear()
     if anim:layers['wheel'].queue_draw()
+    if secondary:return True
     global thumb,thumb_name,thumb_since
     k=round((x-600)/55+(len(dock)-1)/2)
     candidate=dock[k] if not gaming and H-68<y<H and 0<=k<len(dock) else None
@@ -1018,16 +1045,23 @@ def pane(name,x,y,w,h):
         draw(widget,ctx)
     for event,fn in [('draw',paint),('motion-notify-event',motion),('scroll-event',scroll),('button-press-event',press),('button-release-event',click),('key-press-event',key),('destroy',Gtk.main_quit)]:win.connect(event,fn)
     return win
-window=pane('Desktop',0,35,1200,H-35)
+top_height=0 if secondary else 35
+window=pane('Desktop',0,top_height,1200,H-top_height)
 layers['top']=pane('top',0,0,1200,35)
 layers['wheel']=pane('wheel',0,H*.514-222,340,444)
 layers['quick']=pane('quick',919,max(37,min(108,H-570))-1,272,516)
 layers['dock']=pane('dock',190,H-245,820,245)
 layers['dock'].realize()
 layers['dock'].input_shape_combine_region(cairo.Region(cairo.RectangleInt(0,round(175*scale),round(820*scale),round(70*scale))))
-inbox.start()
-window.show();layers['top'].show()
+window.show()
+if not secondary:
+    inbox.start()
+    layers['top'].show()
 def reserve():
+    if secondary:
+        if window.get_mapped() and os.environ.get('NOVA_READY'):
+            Path(os.environ['NOVA_READY']).touch()
+        return False
     conn=xd.Display()
     top=conn.create_resource_object('window',layers['top'].get_window().get_xid())
     if geo.y==0:
@@ -1041,11 +1075,11 @@ def reconfigure(*args):
         (playing_file.parent/'reconfigure').touch()
     Gtk.main_quit()
 window.get_screen().connect('monitors-changed',reconfigure)
-start()
+if not secondary:start()
 animation=effects.Motion(geo,background_surface,screen)
 playing_file=Path(os.environ.get('XDG_STATE_HOME',Path.home()/'.local/state'))/'nova-os'/('playing-'+str(os.getpid()))
 if '--shell' in sys.argv:
-    screen.connect('active-workspace-changed',animation.switch)
+    if not secondary:screen.connect('active-workspace-changed',animation.switch)
     session_bus=Gio.bus_get_sync(Gio.BusType.SESSION,None)
     session_bus.signal_subscribe('org.cinnamon.ScreenSaver','org.cinnamon.ScreenSaver','ActiveChanged',
         '/org/cinnamon/ScreenSaver',None,Gio.DBusSignalFlags.NONE,lambda *args:animation.lock_changed(args[5]))
@@ -1093,7 +1127,7 @@ def night_sky():
             window.queue_draw_area(int(920*scale),int((max(37,min(108,H-570))+327)*scale),int(268*scale),int(28*scale))
     if quick:layers['quick'].queue_draw()
     return True
-GLib.timeout_add(40,night_sky)
+if not secondary:GLib.timeout_add(40,night_sky)
 last_logo=0
 def orbit_frame():
     global last_logo
@@ -1102,14 +1136,15 @@ def orbit_frame():
         last_logo=now
         layers['top'].queue_draw_area(0,0,math.ceil(130*scale),math.ceil(35*scale))
     return True
-GLib.timeout_add(40,orbit_frame)
+if not secondary:GLib.timeout_add(40,orbit_frame)
 def wave_frame():
     if d.get('playing') and not gaming and not animation.locked and (quick or not covered):
         window.queue_draw_area(int(997*scale),int((max(37,min(108,H-570))+306)*scale),int(117*scale),int(18*scale))
         if quick and not inbox.visible:layers['quick'].queue_draw_area(int(78*scale),int(342*scale),int(117*scale),int(18*scale))
     return True
-GLib.timeout_add(50,wave_frame)
-GLib.timeout_add(200,repaint_bar)
+if not secondary:
+    GLib.timeout_add(50,wave_frame)
+    GLib.timeout_add(200,repaint_bar)
 GLib.timeout_add(700,reserve)
 def adaptive_tick():
     tick()
@@ -1123,6 +1158,7 @@ def periodic():
         if newer!=config:
             config=newer;sync_theme();catalog()
     except (OSError,ValueError):pass
+    if secondary:return True
     monitor_policy()
     if animation.locked:return True
     if external_display.name:
