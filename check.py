@@ -34,7 +34,7 @@ def test():
         tap(layers['top'],850,20)
         assert layers['quick'].get_visible()
         print('quick',layers['quick'].get_position())
-        tap(layers['quick'],1086,min(165,H-452)+70)
+        tap(layers['quick'],1086,max(37,min(148,H-518))+70)
         assert prefs.exists()
         settings();wait()
         open_menu();wait()
@@ -62,7 +62,7 @@ settings();refresh();wait()
 loop_done=[]
 def leave():
     for x,y,w,h,fn in regions[layers['quick']]:
-        if x<=1055<x+w and y<=min(165,H-452)+385<y+h:
+        if x<=1055<x+w and y<=max(37,min(148,H-518))+437<y+h:
             loop_done.append(fn==Gtk.main_quit)
             fn()
     return False
@@ -80,12 +80,12 @@ tap(layers['top'],910,17)
 assert inbox.visible and not inbox.unread
 for i in range(6):inbox.add('NOVA',str(i),'Test')
 wait()
-tap(layers['quick'],1020,min(165,H-452)+342)
+tap(layers['quick'],1020,max(37,min(148,H-518))+342)
 assert inbox.page==1
 count=len(inbox.items)
-tap(layers['quick'],1160,min(165,H-452)+60)
+tap(layers['quick'],1160,max(37,min(148,H-518))+60)
 assert len(inbox.items)==count-1
-tap(layers['quick'],1110,min(165,H-452)+340)
+tap(layers['quick'],1110,max(37,min(148,H-518))+340)
 assert not inbox.items
 print('PASS notify, badge, pages, remove, clear')
 assert d['nums'][1] is None or 0<=d['nums'][1]<=100
@@ -96,7 +96,7 @@ run=lambda *args:commands.append(args)
 settings()
 settings()
 refresh();wait()
-base=min(165,H-452)
+base=max(37,min(148,H-518))
 for x,y in [(960,70),(1023,70),(1020,154),(1020,191),(1110,236)]:
     tap(layers['quick'],x,base+y)
 assert [cmd[0] for cmd in commands]==['nmcli','bluetoothctl','gdbus','pactl','powerprofilesctl'],commands
@@ -106,3 +106,20 @@ assert any(fn==preferences for _,_,_,_,fn in regions[window])
 assert int(round(d['swap'][1]))>=0
 assert len(d.get('fans',[]))<=2
 print('PASS pinned Quick Settings, preferences, swap and sensors')
+
+# Intercept power requests before opening any dialog. Never send them to logind.
+calls=[]
+send_power=calls.append
+def respond(response):
+    for item in Gtk.Window.list_toplevels():
+        if isinstance(item,Gtk.Dialog) and item.get_name()=='novaPower':
+            item.response(response)
+            return False
+    return True
+for i,(action,label,tint) in enumerate(power_items):
+    for response in [Gtk.ResponseType.CANCEL,Gtk.ResponseType.OK]:
+        calls.clear()
+        GLib.timeout_add(100,respond,response)
+        tap(window,973+i*82,base+389)
+        assert calls==([action] if response==Gtk.ResponseType.OK else [])
+print('PASS power dialogs, cancel and simulated confirm')

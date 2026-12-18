@@ -9,12 +9,17 @@ backup=state/'restore.json'
 lock=open(state/'session.lock','a+')
 settings=Gio.Settings.new('org.cinnamon')
 key='panels-enabled'
+background=Gio.Settings.new('org.cinnamon.desktop.background')
+wallpaper=(root/'city.png').as_uri()
 def restore():
     if backup.exists():
         previous=json.loads(backup.read_text())
         if isinstance(previous,dict):
             if settings.get_string('alttab-switcher-style')=='coverflow':
                 settings.set_string('alttab-switcher-style',previous['style'])
+                Gio.Settings.sync()
+            if 'old_bg' in previous and background.get_string('picture-uri')==previous.get('nova_bg'):
+                background.set_string('picture-uri',previous['old_bg'])
                 Gio.Settings.sync()
             previous=previous['panels']
         if not settings.get_strv(key):
@@ -77,7 +82,8 @@ with open(state/'nova.log','w') as log:
         if not children or not all(f.exists() for f in signals):sys.exit('Không thể mở đủ màn hình NOVA')
         prev=list(settings.get_strv(key))
         tmp=backup.with_suffix('.tmp')
-        tmp.write_text(json.dumps(dict(panels=prev,style=settings.get_string('alttab-switcher-style'))));tmp.replace(backup)
+        tmp.write_text(json.dumps(dict(panels=prev,old_bg=background.get_string('picture-uri'),nova_bg=wallpaper,style=settings.get_string('alttab-switcher-style'))));tmp.replace(backup)
+        background.set_string('picture-uri',wallpaper)
         settings.set_string('alttab-switcher-style','coverflow')
         if not settings.set_strv(key,[]):raise RuntimeError('Không thể tạm ẩn panel')
         Gio.Settings.sync()

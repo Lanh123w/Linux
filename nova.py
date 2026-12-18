@@ -278,9 +278,6 @@ def draw(widget,ctx):
     txt(877,117,' / '.join(d.get('fans',[])) or '—',10,cyan)
     txt(954,117,'rpm',8,muted)
     txt(877,141,d.get('discrete','GPU'),10,violet,False,False,98)
-    c.save();c.translate(300,H*.45);c.transform(cairo.Matrix(1.32,0,-.14,1,0,0))
-    txt(0,0,'NOVA',32,white,True);txt(108,0,'OS',32,violet,True);c.restore()
-    txt(313,H*.45+20,'DREAM    •    CREATE    •    EXPLORE',10)
     y=H-36;length=(len(dock)+2)*55+25;left=(1200-length)/2
     box(left,y-32,length,60,22,'101639',.88)
     line([(left+20,y+28),(left+82,y+28)],cyan,2);line([(left+length-82,y+28),(left+length-20,y+28)],violet,2)
@@ -316,7 +313,7 @@ def notifications():
     inbox.visible=True
     inbox.unread=inbox.page=0
 def draw_inbox():
-    y=min(165,H-452)
+    y=max(37,min(148,H-518))
     box(920,y,270,368,17,alpha=.98)
     txt(936,y+30,'Thông báo',16,white,True)
     txt(1140,y+30,'Quay lại',11,cyan,False,True)
@@ -355,9 +352,53 @@ def airplane():
         if flight[0]:run('nmcli','radio','wifi','on')
         if flight[1]:run('bluetoothctl','power','on')
         flight=None
+power_items=[('Suspend','Ngủ','78deff'),('Reboot','Khởi động lại','c5a6ff'),('PowerOff','Tắt máy','ff899f')]
+def send_power(action):
+    if action not in {item[0] for item in power_items}:return
+    def worker():
+        try:
+            bus=Gio.bus_get_sync(Gio.BusType.SYSTEM,None)
+            bus.call_sync('org.freedesktop.login1','/org/freedesktop/login1',
+                'org.freedesktop.login1.Manager',action,GLib.Variant('(b,)',(True,)),None,
+                Gio.DBusCallFlags.ALLOW_INTERACTIVE_AUTHORIZATION,60000,None)
+        except GLib.Error as err:
+            external('notify-send','NOVA • Không thực hiện được',err.message)
+    threading.Thread(target=worker,daemon=True).start()
+
+def confirm_power(action):
+    global quick
+    label=next(name for code,name,_ in power_items if code==action)
+    quick=False;layers['quick'].hide()
+    dialog=Gtk.Dialog(title='NOVA OS',transient_for=window,modal=True)
+    dialog.set_keep_above(True);dialog.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
+    dialog.set_name('novaPower')
+    style=Gtk.CssProvider()
+    style.load_from_data(b'''
+    #novaPower, #novaPower box {background:#0e1535;color:#f2f5ff;}
+    #novaPower label {color:#e9edff;}
+    #novaPower button {background:#293458;border:1px solid #586590;border-radius:10px;padding:8px 18px;}
+    #novaPower button:hover {background:#404d7a;}
+    #novaPower button#go {background:#5930a5;}
+    #novaPower button#go:hover {background:#7744d1;}
+    ''')
+    screen=dialog.get_screen()
+    Gtk.StyleContext.add_provider_for_screen(screen,style,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    dialog.add_button('Hủy',Gtk.ResponseType.CANCEL)
+    dialog.add_button(label,Gtk.ResponseType.OK).set_name('go')
+    dialog.set_default_response(Gtk.ResponseType.CANCEL)
+    area=dialog.get_content_area();area.set_border_width(24);area.set_spacing(14)
+    title=Gtk.Label();title.set_markup('<span size="large" weight="bold">'+label+'?</span>')
+    area.add(title)
+    area.add(Gtk.Label(label='Máy sẽ chuyển sang chế độ ngủ.' if action=='Suspend' else 'Hãy lưu công việc trước khi tiếp tục.'))
+    dialog.show_all()
+    result=dialog.run()
+    dialog.destroy()
+    Gtk.StyleContext.remove_provider_for_screen(screen,style)
+    if result==Gtk.ResponseType.OK:send_power(action)
+
 def panel():
-    c.save();y=min(165,H-452);c.translate(920,y)
-    box(0,0,270,410,17,alpha=.95)
+    c.save();y=max(37,min(148,H-518));c.translate(920,y)
+    box(0,0,270,462,17,alpha=.95)
     txt(17,31,'✦',20,violet);txt(42,29,'Quick Settings',13,white,True);txt(237,30,'⚙',20)
     hit(1145,y,65,46,preferences)
     txt(179,30,'DND' if not Gio.Settings.new('org.cinnamon.desktop.notifications').get_boolean('display-notifications') else 'Im lặng',10,cyan)
@@ -405,9 +446,24 @@ def panel():
         hit(1000+52*i,y+302,46,25,lambda cmd=cmd:media(cmd))
     hit(941,y+269,56,56,show_media)
     draw_timeline()
-    box(14,370,242,30,10,'251d50',.92,violet)
-    txt(135,390,'⇄   Về Cinnamon',12,white,True,True)
-    hit(934,y+370,242,30,Gtk.main_quit)
+    for i,(action,label,tint) in enumerate(power_items):
+        x=14+i*82
+        box(x,370,78,44,10,'1b2447',.95,'474f80')
+        cx=x+39
+        if i==0:
+            arc(cx,384,6,.2,4.55,tint,1.7)
+            arc(cx+4,381,6,1.99,3.91,tint,1.7)
+        elif i==1:
+            arc(cx,384,6,-2.45,2.55,tint,1.7)
+            line([(cx-5,376),(cx-5,381),(cx,381)],tint,1.7)
+        else:
+            arc(cx,384,6,-.93,4.07,tint,1.7)
+            line([(cx,376),(cx,383)],tint,1.8)
+        txt(cx,407,label,10,tint,True,True)
+        hit(920+x,y+370,78,44,lambda a=action:confirm_power(a))
+    box(14,422,242,30,10,'251d50',.92,violet)
+    txt(135,442,'⇄   Về Cinnamon',12,white,True,True)
+    hit(934,y+422,242,30,Gtk.main_quit)
     c.restore()
 
 def show_media():
@@ -466,7 +522,7 @@ def motion(w,e):
         repaint_bar()
 def repaint_bar():
     if scrub or d.get('timeline',('',0,0,0,0))[4]:
-        window.queue_draw_area(round(936*scale),round((min(165,H-452)+290)*scale),round(238*scale),round(37*scale))
+        window.queue_draw_area(round(936*scale),round((max(37,min(148,H-518))+290)*scale),round(238*scale),round(37*scale))
         if quick:layers['quick'].queue_draw_area(int(18*scale),int(325*scale),int(238*scale),int(36*scale))
     return True
 def commit_seek(target):
@@ -534,7 +590,7 @@ def press(w,e):
     scrub=None
     if w in (window,layers['quick']) and not inbox.visible and getattr(e,'button',1)==1:
         x=(e.x_root-geo.x)/scale
-        y=(e.y_root-geo.y)/scale-min(165,H-452)
+        y=(e.y_root-geo.y)/scale-max(37,min(148,H-518))
         if 940<=x<=1170 and 327<=y<=359:
             timeline=d.get('timeline')
             if timeline and timeline[2]>0 and timeline[5]:
@@ -678,7 +734,7 @@ def pane(name,x,y,w,h):
 window=pane('Desktop',0,35,1200,H-35)
 layers['top']=pane('top',0,0,1200,35)
 layers['wheel']=pane('wheel',0,H*.514-222,340,444)
-layers['quick']=pane('quick',919,min(165,H-452)-1,272,412)
+layers['quick']=pane('quick',919,max(37,min(148,H-518))-1,272,464)
 layers['dock']=pane('dock',190,H-114,820,114)
 inbox.start()
 window.show();layers['top'].show()
@@ -700,7 +756,7 @@ def night_sky():
 GLib.timeout_add(45,night_sky)
 def wave_frame():
     if d.get('playing'):
-        window.queue_draw_area(int(997*scale),int((min(165,H-452)+306)*scale),int(117*scale),int(18*scale))
+        window.queue_draw_area(int(997*scale),int((max(37,min(148,H-518))+306)*scale),int(117*scale),int(18*scale))
         if quick and not inbox.visible:layers['quick'].queue_draw_area(int(78*scale),int(342*scale),int(117*scale),int(18*scale))
     return True
 GLib.timeout_add(50,wave_frame)

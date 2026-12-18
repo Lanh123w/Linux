@@ -93,3 +93,13 @@ Trên máy khác, chạy `/usr/bin/python3 register-chrome.py` trong thư mục 
 - Print chụp toàn màn hình, Alt + Print chụp cửa sổ theo cấu hình Cinnamon hiện có.
 - Super là phím logo Windows. Hai tổ hợp Super mới hoạt động cả trong Cinnamon. Để cài lại, chạy `/usr/bin/python3 shortcuts.py`. Gỡ bằng `/usr/bin/python3 shortcuts.py --remove`.
 - Yêu cầu gnome-screenshot, GStreamer, ximagesrc, vp8enc, webmmux và python3-gi. Dừng quay trước khi đăng xuất.
+
+## Nguồn và khởi động
+
+Trong Quick Settings, dưới trình phát nhạc có Ngủ, Khởi động lại và Tắt máy. Chọn Hủy để giữ phiên hiện tại. Các thao tác dùng dịch vụ logind của Linux. Nút Về Cinnamon vẫn ở cuối bảng. Khi NOVA hoạt động, nền Cinnamon dùng chung hình thành phố để đồng bộ màn hình khóa. Khi thoát, NOVA phục hồi nền trước đó nếu người dùng chưa đổi nền.
+
+Trên Mint 22.3 có Slick Greeter và Plymouth mint-logo, chạy `bash install-visuals.sh` để cài phiên đăng nhập cùng giao diện khởi động. Bản sao cấu hình lưu tại /var/backups/nova-visuals. Trước khi gỡ NOVA, dùng `bash install-visuals.sh --restore` để khôi phục giao diện đăng nhập và khởi động cũ. Không tắt máy trong khi cập nhật initramfs.
+
+![Quick Settings](quick-settings.png)
+
+![Logo khởi động](boot-preview.png)
