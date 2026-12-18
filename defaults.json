@@ -1,0 +1,15 @@
+{
+  "palette": 2,
+  "speed": 180,
+  "live": true,
+  "light": false,
+  "order": [
+    "nemo.desktop",
+    "google-chrome.desktop",
+    "com.microsoft.VSCode.desktop",
+    "org.gnome.Rhythmbox3.desktop",
+    "pix.desktop",
+    "cinnamon-settings.desktop"
+  ],
+  "first_run": true
+}

@@ -23,6 +23,7 @@ except (OSError,ValueError): config={}
 light=config.get('light',False)
 def save():
     prefs.parent.mkdir(parents=True,exist_ok=True)
+    config.pop("first_run",None)
     config.update(light=light,order=[a.get_id() for a in dock])
     tmp=prefs.with_suffix('.'+str(os.getpid()))
     tmp.write_text(json.dumps(config))
@@ -67,7 +68,10 @@ def catalog(*a):
     order=config.get('order',[])
     if order:
         available=dock+pool
+        fallback=dock.copy()
         dock=[app for app in available if app.get_id() in order][:11]
+        if config.get("first_run"):dock.extend(a for a in fallback if a not in dock)
+        dock=dock[:11]
         pool=[app for app in available if app not in dock]
     dock.sort(key=lambda a:order.index(a.get_id()) if a.get_id() in order else 999)
     apps=dock+pool
@@ -359,7 +363,7 @@ def send_power(action):
         try:
             bus=Gio.bus_get_sync(Gio.BusType.SYSTEM,None)
             bus.call_sync('org.freedesktop.login1','/org/freedesktop/login1',
-                'org.freedesktop.login1.Manager',action,GLib.Variant('(b,)',(True,)),None,
+                'org.freedesktop.login1.Manager',action,GLib.Variant('(b)',(True,)),None,
                 Gio.DBusCallFlags.ALLOW_INTERACTIVE_AUTHORIZATION,60000,None)
         except GLib.Error as err:
             external('notify-send','NOVA • Không thực hiện được',err.message)

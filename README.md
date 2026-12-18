@@ -4,13 +4,32 @@ NOVA dùng phiên Cinnamon X11 và Muffin của Mint 22.3. Mỗi màn hình có 
 
 ![Giao diện NOVA OS](preview.png)
 
-## Chạy thử trên Linux Mint Cinnamon X11
+## Cài tự động trên Linux Mint 22.3 Cinnamon X11
 
-Sau khi cài các thư viện liệt kê bên dưới, mở Terminal và chạy
+Sau khi clone và mở Terminal trong thư mục Linux, chạy một lệnh bằng tài khoản desktop bình thường.
 
-    git clone https://github.com/Lanh123w/Linux.git
-    cd Linux
-    bash start.sh
+```bash
+bash install.sh
+```
+
+Nếu chưa clone, có thể dùng một dòng sau khi đã cài Git.
+
+```bash
+git clone https://github.com/Lanh123w/Linux.git && cd Linux && bash install.sh
+```
+
+- Nhập mật khẩu sudo trong Terminal khi được hỏi. Cần Internet nếu thiếu gói. Đợi thông báo hoàn tất trước khi tắt máy.
+- Bộ cài kiểm tra thư viện, cài desktop, thiết lập phiên NOVA, phím tắt, nút Cinnamon, nền đăng nhập và hoạt ảnh Plymouth. Mặc định cho tài khoản mới là Sakura, tốc độ 180% và hiệu ứng nền động. Dock dùng các ứng dụng đã có trên máy. Bộ cài giữ tệp tùy chỉnh cũ nếu có.
+- Khởi động lại khi thuận tiện để xem logo. Máy vẫn yêu cầu đăng nhập bình thường. Chọn Cinnamon trên màn hình đăng nhập nếu muốn quay lại.
+- Riêng Chrome cần bạn nạp tiện ích một lần. Vào `chrome://extensions`, bật Developer mode và chọn Load unpacked. Chọn `~/.local/share/nova-chrome` (Ctrl+H để hiện thư mục ẩn). Nếu đã nạp tiện ích từ thư mục khác trước đó, giữ thư mục đó và không nạp thêm bản trùng.
+- Dùng `bash install.sh --check` để kiểm tra trước khi cài. Trên máy đã cài, cập nhật bằng `git pull --ff-only && bash install.sh`.
+- Bộ cài không phân vùng ổ, cài driver, thay đổi swap, thay đổi UEFI hoặc tải ứng dụng bên thứ ba như Chrome và VS Code.
+
+### Hoạt ảnh lúc khởi động
+
+![Vòng sáng và nét vẽ logo NOVA](boot-preview.webp)
+
+Bản xem trước mô phỏng 90 khung hình. Plymouth điều khiển tốc độ và thời lượng thực tế. Máy khởi động nhanh có thể chỉ hiện một phần. Cần chế độ khởi động đồ họa với tùy chọn `splash`.
 
 ## Trên máy đã cài
 
@@ -18,7 +37,7 @@ Sau khi cài các thư viện liệt kê bên dưới, mở Terminal và chạy
 - Từ NOVA, bấm **⇄ Về Cinnamon** dưới ô nhạc trong **Quick Settings** trên một trong hai màn hình để chuyển cả hai. Khi đăng nhập, chọn **NOVA OS** hoặc **Cinnamon**.
 - Nếu thay đổi cấu hình màn hình khi NOVA đang chạy, NOVA quay lại Cinnamon. Bấm N để mở lại theo bố cục mới.
 - Khôi phục từ Terminal nếu có sự cố bằng `/usr/local/share/nova/start.sh --restore`. Tệp phục hồi nằm tại ~/.local/state/nova-os/restore.json. Nhật ký là nova.log trong cùng thư mục. Không xóa các tệp này khi chạy.
-- Giữ thư mục dự án ở vị trí hiện tại để lối tắt trong Cinnamon hoạt động. Sau khi di chuyển, chạy lại `bash start.sh --install`.
+- Lối tắt của bộ cài tự động dùng bản tại /usr/local/share/nova. Giữ thư mục Git để cập nhật hoặc khôi phục giao diện về sau.
 
 ## Điều khiển
 
@@ -49,18 +68,18 @@ NOVA lọc chính xác dòng RTX 3050 trong kết quả nvidia-smi. Nếu thiế
 
 Bộ cài giao diện không thay đổi swap hoặc driver trên máy khác.
 
-## Cài lại khi chuyển thư mục hoặc cập nhật
+## Khôi phục và gỡ cài đặt
 
-Mở Terminal trong thư mục dự án. Các thư viện cần có gồm python3-gi, python3-gi-cairo, python3-cairo, python3-xlib, python3-dbus, gir1.2-gtk-3.0, gir1.2-wnck-3.0 và xdg-user-dirs.
+Về Cinnamon trước. Nếu muốn gỡ, chạy từng bước sau từ thư mục dự án.
 
-    bash start.sh --install
-    /usr/bin/python3 panel-button.py
-    sudo bash install-login.sh
+```bash
+bash install-visuals.sh --restore
+/usr/bin/python3 shortcuts.py --remove
+/usr/bin/python3 panel-button.py --remove
+sudo bash install-login.sh --remove
+```
 
-Phiên đăng nhập dùng /usr/share/xsessions/nova.desktop, /usr/local/bin/nova-login và /usr/local/share/nova. Chỉ phiên NOVA thêm thư mục tự khởi động dành riêng cho giao diện này. Để gỡ mục đăng nhập và nút panel, trở về Cinnamon trước rồi chạy
-
-    /usr/bin/python3 panel-button.py --remove
-    sudo bash install-login.sh --remove
+Chọn Cinnamon ở lần đăng nhập kế tiếp. Các lối tắt Desktop và menu tạo bởi NOVA có tên `nova-os-switch.desktop`. Có thể xóa thủ công sau khi gỡ.
 
 ## Kiểm tra
 
@@ -82,9 +101,9 @@ Sóng 32 cột phản ánh mức âm thanh khi có trình phát MPRIS đang phá
 
 ### Mở tab nhạc Chrome
 
-Vào chrome://extensions trong hồ sơ đang phát nhạc. Bật Developer mode (Chế độ dành cho nhà phát triển), chọn Load unpacked (Tải tiện ích đã giải nén), chọn cả thư mục Downloads/NOVA-Music-Tab. Giữ thư mục đó sau khi nạp. Bấm ảnh bìa trong Quick Settings. Tiện ích ưu tiên tab phát âm thanh khớp tiêu đề; nếu không phân biệt được nhiều tab, có thể không chọn được. Không hỗ trợ cửa sổ ẩn danh.
+Vào chrome://extensions trong hồ sơ đang phát nhạc. Bật Developer mode (Chế độ dành cho nhà phát triển), chọn Load unpacked (Tải tiện ích đã giải nén), chọn thư mục ~/.local/share/nova-chrome. Giữ thư mục đó sau khi nạp. Bấm ảnh bìa trong Quick Settings. Tiện ích ưu tiên tab phát âm thanh khớp tiêu đề; nếu không phân biệt được nhiều tab, có thể không chọn được. Không hỗ trợ cửa sổ ẩn danh.
 
-Trên máy khác, chạy `/usr/bin/python3 register-chrome.py` trong thư mục dự án rồi nạp thư mục nova-chrome. Quyền tabs và nativeMessaging phục vụ nhận diện tiêu đề, trạng thái âm thanh và chuyển cửa sổ cục bộ. Để ngừng sử dụng, gỡ NOVA • Mở tab nhạc trên trang tiện ích.
+Nếu chỉ cài tiện ích riêng, chạy `/usr/bin/python3 register-chrome.py` trong thư mục dự án rồi nạp thư mục nova-chrome. Quyền tabs và nativeMessaging phục vụ nhận diện tiêu đề, trạng thái âm thanh và chuyển cửa sổ cục bộ. Để ngừng sử dụng, gỡ NOVA • Mở tab nhạc trên trang tiện ích.
 
 ### Phím tắt
 
