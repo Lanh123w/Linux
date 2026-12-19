@@ -47,7 +47,7 @@ Cài tùy chọn [Cốc Cốc cho Linux](https://coccoc.com/download/linux) trê
 
 ## Tính năng phiên NOVA 2
 
-- Xe trên nền thành phố có vành quay, ánh sáng trượt trên thân xe, tia nước và phản chiếu. Hiệu ứng dùng chung tùy chọn ánh sáng theo giờ trong Cá nhân hóa. Khi dùng pin, NOVA giảm tần suất vẽ và bỏ phần phản chiếu bánh xe động. Khi khóa màn hình, chạy game hoặc có cửa sổ phóng to che màn chính, bộ hẹn giờ ngừng yêu cầu vẽ xe.
+- Dãy nhà ven sông và ánh phản chiếu trôi cùng nhịp bánh xe, ở tốc độ 23% so với mặt đường để tạo chiều sâu. Cánh đào rơi và xoay theo gió. Xe trên nền thành phố có vành quay, ánh sáng trượt trên thân xe, tia nước và phản chiếu. Hiệu ứng dùng chung tùy chọn ánh sáng theo giờ trong Cá nhân hóa. Khi dùng pin, NOVA giảm tần suất vẽ và bỏ phần phản chiếu bánh xe động. Khi khóa màn hình, chạy game hoặc có cửa sổ phóng to che màn chính, bộ hẹn giờ ngừng yêu cầu vẽ xe.
 - Một tiến trình GTK quản lý các màn hình, mỗi màn có trạng thái giao diện riêng và dùng chung dữ liệu ảnh nền. NOVA vẽ xe trực tiếp bằng Cairo, không nạp video hoặc lưu chuỗi khung hình.
 
 - Lõi N bên phải dùng hai quỹ đạo CPU và GPU. Màu chuyển khi đạt 68°C và 82°C. Hiệu năng trên Dell G15 dùng đỏ tím. Cảnh mưa, sao băng và phản chiếu giảm tần suất khi chạy pin. Trong Cá nhân hóa, bỏ chọn ánh sáng theo giờ để dừng nền động.
@@ -55,7 +55,7 @@ Cài tùy chọn [Cốc Cốc cho Linux](https://coccoc.com/download/linux) trê
 - Chuột trái trên Wi-Fi hoặc Bluetooth quét và hiển thị danh sách ngay trong bảng. Cuộn hoặc dùng mũi tên để chuyển trang. Chuột phải bật/tắt. Wi-Fi bảo mật dùng hộp mật khẩu của NOVA, gửi qua stdin đến NetworkManager. Bluetooth dùng trình xác nhận ghép đôi của hệ thống. Chọn Cài đặt nâng cao cho Wi-Fi doanh nghiệp, mạng ẩn hoặc thiết bị cần tùy chọn khác.
 - Kính mờ dùng nền thành phố đã làm mờ hoặc ảnh chụp vùng phía sau lúc mở bảng trên ứng dụng phóng to. Ảnh thu nhỏ nằm trong RAM. Dock xem trước cửa sổ X11 nếu có hình, dùng biểu tượng khi cửa sổ đã thu nhỏ. Hiệu ứng thu nhỏ dùng vị trí đích trên Dock và hoạt ảnh truyền thống của Cinnamon. Khối lập phương dùng ảnh cửa sổ có sẵn và biểu tượng dự phòng.
 - Gaming Mode phát hiện cửa sổ có mã Steam, Lutris hoặc Heroic và một số game Linux. Trong Cá nhân hóa có thể thêm tên tiến trình từ /proc/PID/comm, cách nhau bằng dấu phẩy. Thông báo Cinnamon tạm ẩn cho đến khi đóng game cuối cùng. Bật G MAX tự động và bảng thông số riêng nếu cần. FPS ước tính từ cập nhật XDamage trên X11, có thể khác FPS do game báo và không hiện trong một số chế độ toàn màn hình.
-- Màn hình khóa dùng Cinnamon, đồng hồ hai màu, ảnh nền chuyển dần qua bảy khung vẽ N và cổng sáng sau mở khóa. Âm nhạc và pin phụ thuộc MPRIS và thiết bị do Cinnamon nhận. NOVA giữ nguyên cơ chế xác thực, thời gian khóa và tùy chọn khóa máy của hệ thống.
+- Màn hình nhập mật khẩu Slick Greeter dùng ảnh tĩnh thành phố với hoa đào và vùng tối bên trái. Màn hình khóa dùng Cinnamon, đồng hồ hai màu, ảnh nền chuyển dần qua bảy khung vẽ N và cổng sáng sau mở khóa. Âm nhạc và pin phụ thuộc MPRIS và thiết bị do Cinnamon nhận. NOVA giữ nguyên cơ chế xác thực, thời gian khóa và tùy chọn khóa máy của hệ thống.
 - Mục tiêu hỗ trợ là Linux Mint 22.3 Cinnamon X11. Plymouth căn giữa ảnh trong suốt 496 × 304. Độ phân giải, trình điều khiển đồ họa, chế độ splash và tốc độ khởi động ảnh hưởng đến hiển thị.
 
 ## Điều khiển

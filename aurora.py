@@ -220,7 +220,7 @@ def drive(c,h,t,low=False):
     c.scale(1200/1672,h/941)
     c.rectangle(760,654,546,191);c.clip()
     # Camera tracks a car moving left. Road speed follows angular velocity.
-    distance=158*t+18*sin(1.4*t)
+    distance=travel(t)
     angle=-distance/41
     for x,y,rx,ry,contact in ((867.5,749,10.4,25.4,781),(1022.5,757,18.1,34.7,800)):
         _rim(c,x,y,rx,ry,angle)
@@ -259,4 +259,109 @@ def drive(c,h,t,low=False):
     c.set_source(g);c.paint();c.restore()
     for x in (1107,1153,1267):
         glow(c,x,711,21,'ff1bef',.29+.14*sin(t*3+x))
+    c.restore()
+
+def travel(t):
+    """Distance along the road in artwork pixels; shared by wheels and skyline."""
+    return 158*t+18*sin(1.4*t)
+
+class Waterfront:
+    """One periodic skyline texture, reused for both the city and its reflection."""
+    period=1120
+    def __init__(self):
+        self.strip=cairo.ImageSurface(cairo.FORMAT_ARGB32,self.period,312)
+        p=cairo.Context(self.strip)
+        # Two ranks of towers with recessed faces, lit windows and antennae.
+        import random
+        rng=random.Random(315)
+        colors=('735aff','29bcff','ee4dff','ff3898','9394ff')
+        for row in range(2):
+            x=1
+            while x<self.period-10:
+                width=min(self.period-x,rng.randint(20,58) if row else rng.randint(11,34))
+                height=rng.randint(35,140) if row else rng.randint(58,204)
+                if not row and rng.random()<.19:height+=rng.randint(32,73)
+                roof=307-height
+                col=colors[rng.randrange(len(colors))]
+                side=int(width*.3)
+                grad=cairo.LinearGradient(0,roof,0,310)
+                grad.add_color_stop_rgb(0,.033,.038,.145)
+                grad.add_color_stop_rgb(.65,.067,.045,.245)
+                grad.add_color_stop_rgb(1,.33,.08,.48)
+                p.set_source(grad);p.rectangle(x,roof,width,height);p.fill()
+                p.set_source_rgba(.008,.014,.079,.68);p.rectangle(x,roof,side,height);p.fill()
+                if height>145:
+                    p.rectangle(x+side,roof-8,width*.48,9);p.fill()
+                    antenna=rng.randint(11,30)
+                    p.rectangle(x+side+3,roof-antenna,1,antenna);p.fill()
+                    glow(p,x+side+3,roof-antenna,4,'ff46ac',1)
+                pitch=rng.randint(4,7)
+                for y in range(roof+4,305,pitch):
+                    if rng.random()<.27:continue
+                    p.set_source_rgba(*rgb(col if rng.random()<.79 else 'c8ecff'),rng.uniform(.14,.87))
+                    for u in range(x+side+2,x+width-2,4):
+                        if rng.random()<.64:p.rectangle(u,y,2,1.4)
+                    p.fill()
+                p.set_source_rgba(*rgb(col),.88)
+                p.rectangle(x+side,roof,1,height*.85)
+                p.rectangle(x,roof,width,1.5);p.fill()
+                if width>25:
+                    for y in (roof+5,roof+9,roof+height*.68):
+                        p.rectangle(x+side,y,width-side,1);p.fill()
+                    glow(p,x+side,roof,10,col,.62)
+                x+=width+rng.randint(1,4)
+        for i in range(0,self.period,10):
+            col=colors[rng.randrange(5)]
+            glow(p,i,306,9,col,.82)
+            p.set_source_rgb(*rgb(col));p.rectangle(i,305,5,2);p.fill()
+        self.texture=cairo.SurfacePattern(self.strip)
+        self.texture.set_extend(cairo.EXTEND_REPEAT)
+        self.texture.set_filter(cairo.FILTER_FAST)
+        self.fade=cairo.LinearGradient(335,0,520,0)
+        self.fade.add_color_stop_rgba(0,0,0,0,0)
+        self.fade.add_color_stop_rgba(1,0,0,0,.92)
+
+    def paint(self,c,h,t,low=False):
+        c.save();c.scale(1200/1672,h/941)
+        # The camera tracks the vehicle; the distant skyline drifts more slowly.
+        dx=(travel(t)*.23)%self.period
+        # Hold out the original vehicle, wing and windscreen in world coordinates.
+        c.move_to(335,410);c.line_to(1672,410);c.line_to(1672,774)
+        for point in [(1286,774),(1284,720),(1276,702),(1248,697),(1267,685),
+                      (1205,681),(1104,657),(1060,653),(1008,659),(972,669),
+                      (926,692),(909,689),(902,699),(880,700),(859,712),
+                      (849,738),(849,774),(335,774)]:
+            c.line_to(*point)
+        c.close_path();c.clip()
+        c.save();c.rectangle(335,410,1337,312);c.clip()
+        self.texture.set_matrix(cairo.Matrix(x0=-dx,y0=-410))
+        c.set_source(self.texture)
+        c.save();c.rectangle(335,410,185,312);c.clip();c.mask(self.fade);c.restore()
+        c.rectangle(520,410,1152,312);c.fill();c.restore()
+        if not low:
+            for i in range(5):
+                y=722+i*10
+                self.texture.set_matrix(cairo.Matrix(1,0,0,-1.75,-dx+3*sin(i+t*2),307+722*1.75))
+                c.set_source(self.texture);c.save()
+                c.rectangle(424,y,1248,10);c.clip()
+                c.paint_with_alpha(.34-i*.055);c.restore()
+        c.restore()
+
+def blossoms(c,h,t,low=False):
+    c.save();c.scale(1200/1672,h/941)
+    for i in range(12 if low else 36):
+        age=(t/(5.5+i%6)+i*.618034)%1
+        phase=i*2.399+t*(1.4+i%4*.24)
+        start=246+(i*79%253)
+        x=30+(i*157%317)+age*(190+i%5*47)+24*sin(phase)
+        y=start+(777-start)*age+7*sin(phase*1.7)
+        size=(3.5+i%5*1.05)*(.83+.16*cos(phase))
+        opacity=min(1,age*9,(1-age)*8)
+        c.save();c.translate(x,y);c.rotate(.45+sin(phase)*1.1)
+        c.scale(size,size*(.23+.57*abs(cos(phase*1.3))))
+        c.move_to(-1,0);c.curve_to(-.1,-1.15,1.22,-.64,1,-.1)
+        c.line_to(.73,0);c.curve_to(1.25,.67,-.18,.95,-1,0)
+        c.set_source_rgba(1,.35+.13*(i%4),.84,opacity*.93);c.fill()
+        c.set_source_rgba(1,.91,.99,opacity*.8);c.set_line_width(.15)
+        c.move_to(-.85,0);c.line_to(.5,-.05);c.stroke();c.restore()
     c.restore()

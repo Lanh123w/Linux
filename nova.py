@@ -27,6 +27,8 @@ secondary=globals().get('secondary',False) or '--wallpaper' in sys.argv
 devices=connections.Devices()
 external_display=None if secondary else effects.Brightness()
 core=aurora.Core()
+waterfront=None
+last_scene=0
 popup_frost=None
 frost=None if secondary else aurora.glass(background_surface)
 gaming=on_battery=covered=False
@@ -333,9 +335,11 @@ def draw(widget,ctx):
         panel_brand(c)
         return
     # Wheel-only repaints must preserve the desktop hit map.
+    scene_only=(not secondary and regions_initialized and widget is globals().get('window')
+                and x1>=0 and x2<920 and y1>160 and y2<H-70 and thumb is None)
     car_only=(not secondary and regions_initialized and widget is globals().get('window')
               and x1>535 and x2<920 and y1>H*.68 and y2<H-70)
-    if not car_only:hits.clear()
+    if not (car_only or scene_only):hits.clear()
     if secondary:
         if widget is layers.get('wheel') and reveal:wheel()
         return
@@ -345,12 +349,20 @@ def draw(widget,ctx):
         t=time.monotonic() if live else 0
         mouse=(max(-1,min(1,hover[0]/600-1)),max(-1,min(1,hover[1]/H*2-1))) if live else (0,0)
         if live:
-            aurora.sky(c,H,t,now.hour+now.minute/60,mouse,on_battery)
+            global waterfront
+            if waterfront is None:waterfront=aurora.Waterfront()
+            # Keep partial wheel and audio repaints aligned with the last city frame.
+            scene_time=last_scene or t
+            if y2>H*.43 and y1<H*.824 and x2>240:
+                waterfront.paint(c,H,scene_time,on_battery)
+            aurora.sky(c,H,scene_time,now.hour+now.minute/60,mouse,on_battery)
+            if x1<560 and y2>H*.25:aurora.blossoms(c,H,scene_time,on_battery)
             if x2>545 and x1<938 and y2>H*.69 and y1<H*.90:
                 aurora.drive(c,H,t,on_battery)
         if car_only:return
         if x1<910 and x2>734 and y1<H*.475+88 and y2>H*.475-88:
             core.paint(c,822,H*.475,t,d,has_gmax and d.get('profile')=='performance',mouse)
+    if scene_only:return
     active=screen.get_active_workspace()
     n=active.get_number() if active else 0
     box(0,0,W,35,0,'030720',.96)
@@ -1183,29 +1195,28 @@ def monitor_policy():
             if gaming:playing_file.touch()
             else:playing_file.unlink(missing_ok=True)
     animation.overlay(local_game.get_xid() if local_game and config.get('hud') else None,d)
-last_frame=last_sky=0
-def night_sky():
-    global last_frame,last_sky
+last_sky=0
+def scenery_frame():
+    global last_scene,last_sky
     now=time.monotonic()
-    if gaming or animation.locked or now-last_frame<(.32 if on_battery else .076):return True
-    last_frame=now
-    if not covered and config.get('live',True):
-        if now-last_sky> (.65 if on_battery else .21):
-            last_sky=now
-            window.queue_draw_area(0,int(125*scale),width,max(1,int((H-135)*scale)))
+    active=not (gaming or animation.locked)
+    if active and not covered and config.get('live',True):
+        # A single dirty region per frame; less frequent rain and skyline on battery.
+        top=geo.y-window.get_position()[1]
+        if now-last_scene>=(.50 if on_battery else .13):
+            last_scene=now
+            if now-last_sky>1.15 or H<650:
+                last_sky=now
+                window.queue_draw_area(0,int(125*scale),width,max(1,int((H-135)*scale)))
+            else:
+                window.queue_draw_area(0,round(height*.25+top),int(width*.765),int(height*.64))
         else:
-            window.queue_draw_area(int(731*scale),int((H*.475-126)*scale),int(182*scale),int(182*scale))
-            window.queue_draw_area(int(920*scale),int((max(37,min(108,H-570))+327)*scale),int(268*scale),int(28*scale))
-    if quick:layers['quick'].queue_draw()
-    return True
-if not secondary:GLib.timeout_add(40,night_sky)
-def car_frame():
-    if not (gaming or animation.locked or covered or on_battery) and config.get('live',True):
-        # GTK invalidation uses widget pixels, not desktop coordinates.
-        y=height*654/941+geo.y-window.get_position()[1]
-        window.queue_draw_area(int(width*760/1672),int(y),math.ceil(width*519/1672)+1,math.ceil(height*184/941)+1)
-    return True
-if not secondary:GLib.timeout_add(40,car_frame)
+            window.queue_draw_area(int(width*760/1672),int(height*654/941+top),
+                                   math.ceil(width*519/1672)+1,math.ceil(height*184/941)+1)
+    if active and quick:layers['quick'].queue_draw()
+    GLib.timeout_add(420 if not active else 175 if on_battery else 110 if covered else 48,scenery_frame)
+    return False
+if not secondary:GLib.timeout_add(42,scenery_frame)
 last_logo=0
 def orbit_frame():
     global last_logo

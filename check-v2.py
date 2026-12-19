@@ -89,3 +89,18 @@ frames=[car_pixels(t) for t in (0,.04,.08)]
 assert all(len(set(region))==3 for region in zip(*frames))
 assert car_pixels(.4,True)[0]!=frames[0][0]
 print('PASS animated wheels and reflected motion')
+
+def skyline_frame(city,t):
+    s=cairo.ImageSurface(cairo.FORMAT_RGB24,1672,941)
+    c=cairo.Context(s);c.scale(1672/1200,1)
+    city.paint(c,941,t)
+    def region(x,y,w,h):
+        return b''.join(bytes(s.get_data()[(row*1672+x)*4:(row*1672+x+w)*4]) for row in range(y,y+h))
+    assert not any(region(980,696,100,68)), 'city overlaps car'
+    towers=region(550,650,160,55)
+    water=region(620,725,120,36)
+    aurora.blossoms(c,941,t)
+    return towers,water,region(30,250,295,400)
+city=aurora.Waterfront()
+assert all(a!=b for a,b in zip(skyline_frame(city,1),skyline_frame(city,1.5)))
+print('PASS moving skyline, reflected lights, petals and vehicle mask')

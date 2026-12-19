@@ -21,7 +21,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 /usr/bin/python3 -B lock-art.py "$tmp"
 install -d "$base/lock-art"
-install -m644 "$tmp"/*.jpg "$base/lock-art/"
+install -m644 "$tmp"/[0-9].jpg "$base/lock-art/"
+install -m644 "$tmp/greeter.jpg" "$base/greeter.jpg"
 install -m755 start.sh "$base/"
 install -m755 login/nova-login "$dest/usr/local/bin/"
 install -m644 login/nova-shell.desktop "$base/xdg/autostart/"

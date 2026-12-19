@@ -35,7 +35,7 @@ cfg=configparser.ConfigParser(interpolation=None,strict=False)
 cfg.optionxform=str
 cfg.read(sys.argv[1])
 if 'Greeter' not in cfg:cfg.add_section('Greeter')
-cfg['Greeter'].update({'background':'/usr/local/share/nova/city.png','background-color':'#080b25',
+cfg['Greeter'].update({'background':'/usr/local/share/nova/greeter.jpg','background-color':'#080b25',
     'draw-user-backgrounds':'false','draw-grid':'false','theme-name':'Mint-Y-Dark-Purple',
     'show-clock':'true','content-align':'left','clock-format':'%a   %d / %m     %H:%M'})
 with open(sys.argv[2],'w') as f:cfg.write(f,space_around_delimiters=False)
