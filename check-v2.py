@@ -117,3 +117,22 @@ def depth_frame(scene,t):
 scene=aurora.Waterfront(cairo.ImageSurface.create_from_png('city.png'))
 assert all(a!=b for a,b in zip(depth_frame(scene,0),depth_frame(scene,.4)))
 print('PASS distant towers and wet road motion')
+
+idle=runtime.IdleMemory()
+assert not idle.due(True,0) and not idle.due(False,44)
+assert not idle.due(True,50) and idle.due(True,95)
+assert not idle.due(True,700) and not idle.due(False,701)
+assert not idle.due(True,702) and idle.due(True,747)
+assert not idle.due(False,748) and not idle.due(True,749) and not idle.due(True,810)
+with patch.object(Path,'read_text',return_value='SwapFree: 0 kB'):
+    assert not runtime.swap_available()
+import hashlib
+pixels=cairo.ImageSurface.create_from_png('city.png')
+def digest():return hashlib.sha256(pixels.get_data()).digest()
+before=digest()
+if runtime.swap_available():
+    advised=runtime.pageout_pixels(pixels)
+    time.sleep(.25)
+    print('Pageout accepted:',advised,next(x.strip() for x in Path('/proc/self/status').read_text().splitlines() if x.startswith('VmSwap:')))
+assert digest()==before
+print('PASS idle delay, cooldown, swap fallback and lossless pixels')

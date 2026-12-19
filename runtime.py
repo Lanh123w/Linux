@@ -113,3 +113,50 @@ class ScreenArt:
         if self.bg.get_string('picture-uri') in [p.as_uri() for p in self.frames]:
             self.bg.set_string('picture-uri',self.base)
         self.active=False;self.index=-1;self.next=0
+
+def trim_unused():
+    """Return free glibc arena pages without discarding live Python objects."""
+    import ctypes
+    try:
+        ctypes.CDLL(None).malloc_trim(0)
+    except (AttributeError,OSError):
+        pass
+
+def pageout_pixels(surface):
+    """Linux MADV_PAGEOUT preserves pixels. Only advise pages wholly inside the buffer."""
+    import ctypes,mmap
+    try:
+        data=surface.get_data()
+        addr=ctypes.addressof(ctypes.c_char.from_buffer(data))
+        page=mmap.PAGESIZE
+        start=(addr+page-1)//page*page
+        end=(addr+len(data))//page*page
+        if end<=start:return False
+        return ctypes.CDLL(None).madvise(ctypes.c_void_p(start),ctypes.c_size_t(end-start),
+                                         getattr(mmap,'MADV_PAGEOUT',21))==0
+    except (AttributeError,OSError,TypeError,ValueError,BufferError):
+        return False
+
+class IdleMemory:
+    def __init__(self):
+        self.since=None
+        self.last=float('-inf')
+        self.done=False
+
+    def due(self,idle,now):
+        if not idle:
+            self.since=None
+            self.done=False
+            return False
+        if self.since is None:self.since=now
+        if self.done or now-self.since<45 or now-self.last<600:return False
+        self.last=now
+        self.done=True
+        return True
+
+def swap_available():
+    try:
+        return any(line.startswith('SwapFree:') and int(line.split()[1])>65536
+                   for line in Path('/proc/meminfo').read_text().splitlines())
+    except (OSError,ValueError,IndexError):
+        return False

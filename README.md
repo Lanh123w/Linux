@@ -48,6 +48,7 @@ Cài tùy chọn [Cốc Cốc cho Linux](https://coccoc.com/download/linux) trê
 ## Tính năng phiên NOVA 2
 
 - Mặt đường ướt trượt theo tốc độ bánh xe, vạch phản quang gần camera lướt nhanh hơn. Lớp nhà phía xa di chuyển ở 7,3% tốc độ mặt đường. Dãy nhà ven sông và ánh phản chiếu trôi cùng nhịp bánh xe, ở tốc độ 23% so với mặt đường để tạo chiều sâu. Cánh đào rơi và xoay theo gió. Xe trên nền thành phố có vành quay, ánh sáng trượt trên thân xe, tia nước và phản chiếu. Hiệu ứng dùng chung tùy chọn ánh sáng theo giờ trong Cá nhân hóa. Khi dùng pin, NOVA giảm tần suất vẽ và bỏ phần phản chiếu bánh xe động. Khi khóa màn hình, chạy game hoặc có cửa sổ phóng to che màn chính, bộ hẹn giờ ngừng yêu cầu vẽ xe.
+- Sau 45 giây màn chính bị cửa sổ phóng to hoặc toàn màn hình che, hoặc khi khóa máy đủ lâu, NOVA dọn bộ nhớ đệm biểu tượng và yêu cầu Linux chuyển các trang ảnh nền và dãy nhà chưa dùng sang swap. Mỗi lần nghỉ chỉ thực hiện một lần, cách nhau ít nhất 10 phút và chỉ yêu cầu swap khi còn trống hơn 64 MiB. Linux quyết định lượng thực chuyển. NOVA giữ nguyên swappiness của hệ thống.
 - Một tiến trình GTK quản lý các màn hình, mỗi màn có trạng thái giao diện riêng và dùng chung dữ liệu ảnh nền. NOVA vẽ xe trực tiếp bằng Cairo, không nạp video hoặc lưu chuỗi khung hình.
 
 - Lõi N bên phải dùng hai quỹ đạo CPU và GPU. Màu chuyển khi đạt 68°C và 82°C. Hiệu năng trên Dell G15 dùng đỏ tím. Cảnh mưa, sao băng và phản chiếu giảm tần suất khi chạy pin. Trong Cá nhân hóa, bỏ chọn ánh sáng theo giờ để dừng nền động.

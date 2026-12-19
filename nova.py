@@ -1247,6 +1247,7 @@ def adaptive_tick():
     GLib.timeout_add(150 if animation.locked else 16 if opened or reveal or pressed_button else 80 if gaming else 40,adaptive_tick)
     return False
 GLib.timeout_add(16,adaptive_tick)
+idle_memory=runtime.IdleMemory()
 def periodic():
     global config
     try:
@@ -1257,6 +1258,13 @@ def periodic():
     except (OSError,ValueError):pass
     if secondary:return True
     monitor_policy()
+    if idle_memory.due(animation.locked or covered,time.monotonic()):
+        icons.clear()
+        for view in globals().get('other_outputs',[]):view.icons.clear()
+        runtime.trim_unused()
+        if runtime.swap_available():
+            runtime.pageout_pixels(background_surface)
+            if waterfront is not None:runtime.pageout_pixels(waterfront.strip)
     if animation.locked:return True
     if external_display.name:
         shared=Path(GLib.get_user_runtime_dir())/'nova-external-level'
@@ -1288,4 +1296,5 @@ def attach_outputs():
 
 if __name__=='__main__':
     other_outputs=attach_outputs() if '--shell' in sys.argv else []
+    GLib.timeout_add_seconds(10,runtime.trim_unused)
     Gtk.main()

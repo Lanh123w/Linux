@@ -96,6 +96,7 @@ with open(state/'renderer.log','w') as log:
         env=dict(os.environ,NOVA_MONITOR=str(primary),NOVA_READY=str(signals[0]),
                  NOVA_SECONDARY=json.dumps([(i,str(f)) for i,f in zip(indices[1:],signals[1:])]))
         args=[sys.executable,'-B',str(root/'nova.py'),'--shell']
+        env.setdefault("MALLOC_ARENA_MAX","2")
         children.append(subprocess.Popen(args,env=env,stdout=log,stderr=log))
         deadline=time.monotonic()+15
         while not all(f.exists() for f in signals) and all(c.poll() is None for c in children) and time.monotonic()<deadline:time.sleep(.1)
@@ -109,6 +110,7 @@ with open(state/'renderer.log','w') as log:
         settings.set_string('alttab-switcher-style','coverflow')
         if not settings.set_strv(key,[]):raise RuntimeError('Không thể tạm ẩn panel')
         Gio.Settings.sync()
+        runtime.trim_unused()
         last=0
         while all(c.poll() is None for c in children) and not stop.exists():
             if time.monotonic()-last>=1:
