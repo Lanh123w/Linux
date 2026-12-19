@@ -12,10 +12,19 @@ settings=Gio.Settings.new('org.cinnamon')
 key='panels-enabled'
 background=Gio.Settings.new('org.cinnamon.desktop.background')
 wallpaper=(root/'city.png').as_uri()
+def parked_panel(panels):
+    # Cinnamon skips disconnected displays but prompts on an empty list.
+    # A fresh ID prevents it from moving an existing panel to a missing output.
+    used={item.split(':',1)[0] for item in panels}
+    ident=next(i for i in range(1,len(used)+2) if str(i) not in used)
+    return f'{ident}:99:bottom'
+
 def restore():
     if backup.exists():
         previous=json.loads(backup.read_text())
+        parked=None
         if isinstance(previous,dict):
+            parked=previous.get('parked')
             runtime.apply(previous.get('changes',[]),True)
             if background.get_string('picture-uri').startswith((root/'lock-art').as_uri()+'/'):
                 background.set_string('picture-uri',previous.get('nova_bg',wallpaper))
@@ -26,7 +35,10 @@ def restore():
                 background.set_string('picture-uri',previous['old_bg'])
                 Gio.Settings.sync()
             previous=previous['panels']
-        if not settings.get_strv(key):
+        current=list(settings.get_strv(key))
+        if parked and parked in current:
+            previous=[entry for entry in current if entry!=parked] or previous
+        if not current or (parked and parked in current):
             if not settings.set_strv(key,previous): raise RuntimeError('Không thể khôi phục panel')
             Gio.Settings.sync()
         backup.unlink()
@@ -102,13 +114,14 @@ with open(state/'renderer.log','w') as log:
         while not all(f.exists() for f in signals) and all(c.poll() is None for c in children) and time.monotonic()<deadline:time.sleep(.1)
         if not children or not all(f.exists() for f in signals):sys.exit('Không thể mở đủ màn hình NOVA')
         prev=list(settings.get_strv(key))
+        parked=parked_panel(prev) if prev else None
         tmp=backup.with_suffix('.tmp')
         changes=runtime.patch(runtime.desired(root))
-        tmp.write_text(json.dumps(dict(panels=prev,changes=changes,old_bg=background.get_string('picture-uri'),nova_bg=wallpaper,style=settings.get_string('alttab-switcher-style'))));tmp.replace(backup)
+        tmp.write_text(json.dumps(dict(panels=prev,parked=parked,changes=changes,old_bg=background.get_string('picture-uri'),nova_bg=wallpaper,style=settings.get_string('alttab-switcher-style'))));tmp.replace(backup)
         runtime.apply(changes)
         background.set_string('picture-uri',wallpaper)
         settings.set_string('alttab-switcher-style','coverflow')
-        if not settings.set_strv(key,[]):raise RuntimeError('Không thể tạm ẩn panel')
+        if parked and not settings.set_strv(key,[parked]):raise RuntimeError('Không thể tạm ẩn panel')
         Gio.Settings.sync()
         runtime.trim_unused()
         last=0
