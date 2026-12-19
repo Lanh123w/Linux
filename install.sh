@@ -13,7 +13,7 @@ case ${1:-} in ''|--check) ;; *) echo 'bash install.sh [--check]';exit 1;; esac
 echo '1/4 • Kiểm tra Cinnamon, LightDM và thư viện'
 test -x /usr/bin/cinnamon-session-cinnamon
 test -d /etc/lightdm
-packages=(python3-gi python3-gi-cairo python3-cairo python3-xlib python3-dbus gir1.2-gtk-3.0
+packages=(x11-apps python3-gi python3-gi-cairo python3-cairo python3-xlib python3-dbus gir1.2-gtk-3.0
  gir1.2-wnck-3.0 gir1.2-gstreamer-1.0 gstreamer1.0-x gstreamer1.0-plugins-good
  gstreamer1.0-plugins-base gnome-screenshot gnome-calendar libnotify-bin pulseaudio-utils
  ddcutil python3-pil bluez blueman ibus gir1.2-ibus-1.0 im-config network-manager curl power-profiles-daemon mint-themes plymouth slick-greeter
@@ -53,6 +53,10 @@ for f in start.sh install-login.sh install-visuals.sh login/nova-login;do bash -
 if [[ ${1:-} == --check ]];then
     bash install-visuals.sh --stage "$tmp"
     test -x "$tmp/usr/local/share/nova/start.sh"
+    test -s "$tmp/usr/share/themes/NOVA-Prism/gtk-3.0/gtk.css"
+    test -s "$tmp/usr/share/icons/NOVA-Neon/cursors/left_ptr"
+    test -s "$tmp/usr/share/icons/NOVA-Prism/scalable/folder.svg"
+    for sound in login notification logout;do test -s "$tmp/usr/share/sounds/NOVA-Prism/$sound.wav";done
     test -f "$tmp/usr/share/xsessions/nova.desktop"
     test -s "$tmp/usr/share/plymouth/themes/nova/throbber-0090.png"
     echo 'Kiểm tra thành công. Chưa thay đổi hệ thống.';exit

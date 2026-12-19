@@ -537,6 +537,11 @@ def send_power(action):
     if action not in {item[0] for item in power_items}:return
     def worker():
         try:
+            if action in ('PowerOff','Reboot'):
+                sounds=Gio.Settings.new('org.cinnamon.sounds')
+                if sounds.get_boolean('logout-enabled'):
+                    try:subprocess.run(['paplay',sounds.get_string('logout-file')],timeout=1.4,stderr=subprocess.DEVNULL)
+                    except (OSError,subprocess.SubprocessError):pass
             bus=Gio.bus_get_sync(Gio.BusType.SYSTEM,None)
             bus.call_sync('org.freedesktop.login1','/org/freedesktop/login1',
                 'org.freedesktop.login1.Manager',action,GLib.Variant('(b)',(True,)),None,
@@ -966,6 +971,15 @@ def click(w,e):
     dispatch_click(w,e)
     return True
 
+def desktop_menu(e):
+    from explorer import glass_menu
+    glass_menu(window,e,[
+        ('Tệp NOVA',lambda:external(sys.executable,'-B',str(root/'explorer.py'))),
+        ('Cá nhân hóa',preferences),
+        ('Màn hình',lambda:external('cinnamon-settings','display')),
+        ('Cài đặt hệ thống',lambda:external('cinnamon-settings')),
+        ('Làm mới',refresh)])
+
 def dispatch_click(w,e):
     global drag,scrub,sliding
     if sliding:
@@ -978,7 +992,7 @@ def dispatch_click(w,e):
         threading.Thread(target=commit_seek,args=(target,),daemon=True).start()
         return
     if secondary and w is window:
-        if getattr(e,'button',1)==3:preferences()
+        if getattr(e,'button',1)==3:desktop_menu(e)
         else:close_menu()
         return
     if w is window and getattr(e,'button',1)==3 and press_point and not (
@@ -988,7 +1002,7 @@ def dispatch_click(w,e):
         if abs(dx)>100*scale:
             ws=screen.get_active_workspace()
             if ws:workspace((ws.get_number()+(1 if dx<0 else -1))%screen.get_workspace_count())
-        else:preferences()
+        else:desktop_menu(e)
         return
     if w is layers.get('wheel') and press_point and e.y_root>geo.y+height-75*scale:
         slot=dock_index(e)

@@ -19,6 +19,11 @@ def desired(root=None):
         keys=list(Gio.Settings.new(wm).get_strv(key))
         options[wm][key]=keys if binding in keys else keys+[binding]
     if root:
+        if Path('/usr/share/themes/NOVA-Prism/gtk-3.0/gtk.css').is_file():
+            options['org.cinnamon.desktop.interface']={
+                'gtk-theme':'NOVA-Prism','icon-theme':'NOVA-Prism','cursor-theme':'NOVA-Neon'}
+            options['org.cinnamon.sounds']={name+'-file':'/usr/share/sounds/NOVA-Prism/'+name+'.wav'
+                for name in ('login','notification','logout')}
         # Own only Super+Space while NOVA is active. Restore both old bindings on exit.
         parent='org.cinnamon.desktop.keybindings'
         custom='org.cinnamon.desktop.keybindings.custom-keybinding'

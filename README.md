@@ -33,7 +33,7 @@ Bản xem trước mô phỏng 90 khung hình. Plymouth điều khiển tốc đ
 
 ## Chọn màn hình chính và cài Cốc Cốc
 
-Bấm logo NOVA → Cá nhân hóa → Màn hình chính NOVA. Chọn màn laptop, màn rời hoặc theo Linux Mint rồi lưu. Cũng có thể bấm chuột phải trên nền màn phụ để mở tùy chọn này. NOVA tự nạp lại giao diện và lưu tên cổng màn hình trong `~/.config/nova-os/settings.json`. Khi thiếu màn đã chọn, NOVA dùng màn chính của Mint. Khi cắm lại đúng cổng, NOVA ưu tiên màn đã chọn trước đó.
+Bấm logo NOVA → Cá nhân hóa → Màn hình chính NOVA. Chọn màn laptop, màn rời hoặc theo Linux Mint rồi lưu. Cũng có thể bấm chuột phải trên nền màn phụ rồi chọn **Cá nhân hóa**. NOVA tự nạp lại giao diện và lưu tên cổng màn hình trong `~/.config/nova-os/settings.json`. Khi thiếu màn đã chọn, NOVA dùng màn chính của Mint. Khi cắm lại đúng cổng, NOVA ưu tiên màn đã chọn trước đó.
 
 Cài tùy chọn [Cốc Cốc cho Linux](https://coccoc.com/download/linux) trên Mint amd64 bằng `bash install-coccoc.sh`. Trình duyệt xuất hiện trong menu ứng dụng với tên Coc Coc Browser.
 
@@ -149,3 +149,12 @@ Trên Mint 22.3 có Slick Greeter và Plymouth mint-logo, chạy `bash install-v
 n![Quick Settings sáng](quick-light.png)
 
 ![Logo khởi động](boot-preview.png)
+
+### NOVA Prism
+
+Trên Linux Mint Cinnamon X11, chạy `bash install.sh` bằng tài khoản desktop. Bộ cài dùng Pillow và xcursorgen (gói x11-apps) tạo theme, con trỏ, biểu tượng và ba âm thanh ngay trên máy. Dùng `bash install.sh --check` để dựng thử hoặc `/usr/bin/python3 -B check-design.py` để kiểm tra tài nguyên riêng.
+
+- Mở **Tệp** trên thanh trên cùng để dùng NOVA Files. Chọn thư mục bên trái, xem trước ở bên phải, dùng nút quay lại hoặc bấm chuột phải vào tệp để mở và sao chép đường dẫn. Nemo vẫn là trình quản lý tệp mặc định.
+- Chuột phải desktop hoặc mục trong NOVA Files mở menu làm mờ một vùng nhỏ tại thời điểm mở. Nemo và ứng dụng GTK 3 dùng menu màu kính. Thanh tiêu đề và icon phụ thuộc khả năng hỗ trợ theme của ứng dụng. Ứng dụng tự vẽ, sandbox hoặc libadwaita có thể giữ giao diện riêng.
+- Bộ icon NOVA-Prism kế thừa Mint-Y, con trỏ NOVA-Neon kế thừa Bibata và Adwaita. Âm đăng nhập áp dụng khi chọn phiên NOVA. Thông báo dùng âm của Cinnamon. Nút tắt máy và khởi động lại trong NOVA phát âm kết thúc sau xác nhận. Các tùy chọn tắt âm của Cinnamon được giữ nguyên.
+- Nút **Về Cinnamon** phục hồi theme, con trỏ, icon và đường dẫn âm thanh trước đó nếu người dùng chưa đổi chúng trong phiên.

@@ -11,11 +11,28 @@ elif [ "$(id -u)" != 0 ]; then
 fi
 base="$dest/usr/local/share/nova"
 if [ "${1:-}" = --remove ]; then
+  # Leave user additions and customized resources intact.
+  /usr/bin/python3 -B - <<'PYTHON'
+import design,tempfile
+from pathlib import Path
+with tempfile.TemporaryDirectory() as temp:
+    root=Path(temp)
+    design.build(root)
+    for src in sorted(root.rglob('*'),reverse=True):
+        dst=Path('/usr/share')/src.relative_to(root)
+        if dst.is_symlink() or dst.resolve()!=dst:continue
+        if src.is_file() and dst.is_file() and src.read_bytes()==dst.read_bytes():
+            dst.unlink()
+        elif src.is_dir() and len(src.relative_to(root).parts)>=2:
+            try:dst.rmdir()
+            except OSError:pass
+PYTHON
   rm -f "$dest/usr/share/xsessions/nova.desktop" "$dest/usr/local/bin/nova-login" "$base/xdg/autostart/nova-shell.desktop"
   for f in start.sh nova.py aurora.py runtime.py input_mode.py connections.py effects.py system_info.py session.py chrome_host.py explorer.py inbox.py city.png nova.svg; do rm -f "$base/$f"; done
   exit
 fi
 install -d "$base/xdg/autostart" "$dest/usr/local/bin" "$dest/usr/share/xsessions"
+/usr/bin/python3 -B design.py "$dest/usr/share"
 install -m644 nova.py aurora.py runtime.py input_mode.py connections.py effects.py system_info.py session.py chrome_host.py explorer.py inbox.py city.png nova.svg "$base/"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

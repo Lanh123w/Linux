@@ -117,6 +117,13 @@ with open(state/'renderer.log','w') as log:
         parked=parked_panel(prev) if prev else None
         tmp=backup.with_suffix('.tmp')
         changes=runtime.patch(runtime.desired(root))
+        original=os.environ.pop('NOVA_PREVIOUS_LOGIN_SOUND',None)
+        if original and not any(row[1]=='login-file' for row in changes):
+            from gi.repository import GLib
+            try:
+                old=GLib.Variant.parse(GLib.VariantType.new('s'),original,None,None).unpack()
+                changes.append(['org.cinnamon.sounds','login-file',old,'/usr/share/sounds/NOVA-Prism/login.wav'])
+            except GLib.Error:pass
         tmp.write_text(json.dumps(dict(panels=prev,parked=parked,changes=changes,old_bg=background.get_string('picture-uri'),nova_bg=wallpaper,style=settings.get_string('alttab-switcher-style'))));tmp.replace(backup)
         runtime.apply(changes)
         background.set_string('picture-uri',wallpaper)

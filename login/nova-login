@@ -4,4 +4,13 @@ export GTK_IM_MODULE=ibus QT_IM_MODULE=ibus XMODIFIERS=@im=ibus
 export IBUS_COMPONENT_PATH=/usr/share/ibus/component:"$HOME/.local/share/ibus/component"
 export XDG_CONFIG_DIRS="/usr/local/share/nova/xdg:${XDG_CONFIG_DIRS:-/etc/xdg}"
 export XDG_CURRENT_DESKTOP=X-Cinnamon
+# Cinnamon plays the login sound before XDG autostart launches NOVA.
+# Preserve the previous path for the normal session restore transaction.
+if [ -f /usr/share/sounds/NOVA-Prism/login.wav ]; then
+    previous=$(gsettings get org.cinnamon.sounds login-file)
+    if [ -n "$previous" ] && [ "$previous" != "'/usr/share/sounds/NOVA-Prism/login.wav'" ]; then
+        export NOVA_PREVIOUS_LOGIN_SOUND="$previous"
+        gsettings set org.cinnamon.sounds login-file /usr/share/sounds/NOVA-Prism/login.wav
+    fi
+fi
 exec /usr/bin/cinnamon-session-cinnamon
