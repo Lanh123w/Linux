@@ -350,9 +350,13 @@ def draw(widget,ctx):
         mouse=(max(-1,min(1,hover[0]/600-1)),max(-1,min(1,hover[1]/H*2-1))) if live else (0,0)
         if live:
             global waterfront
-            if waterfront is None:waterfront=aurora.Waterfront()
+            if waterfront is None:waterfront=aurora.Waterfront(background_surface)
             # Keep partial wheel and audio repaints aligned with the last city frame.
             scene_time=last_scene or t
+            if y2>H*.233 and y1<H*.67 and x2>363:
+                waterfront.distant(c,H,scene_time)
+            if y2>H*.847:
+                waterfront.road(c,H,last_road or scene_time)
             if y2>H*.43 and y1<H*.824 and x2>240:
                 waterfront.paint(c,H,scene_time,on_battery)
             aurora.sky(c,H,scene_time,now.hour+now.minute/60,mouse,on_battery)
@@ -1195,21 +1199,24 @@ def monitor_policy():
             if gaming:playing_file.touch()
             else:playing_file.unlink(missing_ok=True)
     animation.overlay(local_game.get_xid() if local_game and config.get('hud') else None,d)
-last_sky=0
+last_sky=last_road=0
 def scenery_frame():
-    global last_scene,last_sky
+    global last_scene,last_sky,last_road
     now=time.monotonic()
     active=not (gaming or animation.locked)
     if active and not covered and config.get('live',True):
         # A single dirty region per frame; less frequent rain and skyline on battery.
         top=geo.y-window.get_position()[1]
-        if now-last_scene>=(.50 if on_battery else .13):
+        if now-last_road>=(.50 if on_battery else .09):
+            last_road=now
+            window.queue_draw_area(0,int(height*797/941+top),width,math.ceil(height*144/941)+2)
+        if now-last_scene>=(.50 if on_battery else .185):
             last_scene=now
             if now-last_sky>1.15 or H<650:
                 last_sky=now
                 window.queue_draw_area(0,int(125*scale),width,max(1,int((H-135)*scale)))
             else:
-                window.queue_draw_area(0,round(height*.25+top),int(width*.765),int(height*.64))
+                window.queue_draw_area(0,int(height*.23+top),width,math.ceil(height*.60)+1)
         else:
             window.queue_draw_area(int(width*760/1672),int(height*654/941+top),
                                    math.ceil(width*519/1672)+1,math.ceil(height*184/941)+1)

@@ -268,7 +268,7 @@ def travel(t):
 class Waterfront:
     """One periodic skyline texture, reused for both the city and its reflection."""
     period=1120
-    def __init__(self):
+    def __init__(self,background=None):
         self.strip=cairo.ImageSurface(cairo.FORMAT_ARGB32,self.period,312)
         p=cairo.Context(self.strip)
         # Two ranks of towers with recessed faces, lit windows and antennae.
@@ -320,6 +320,50 @@ class Waterfront:
         self.fade=cairo.LinearGradient(335,0,520,0)
         self.fade.add_color_stop_rgba(0,0,0,0,0)
         self.fade.add_color_stop_rgba(1,0,0,0,.92)
+
+        # Reflect the empty left lane to tile without copying the car or its shadow.
+        self.lane=None
+        if background is not None:
+            lane=background.create_for_rectangle(0,778,816,163)
+            self.lane=cairo.SurfacePattern(lane)
+            self.lane.set_extend(cairo.EXTEND_REFLECT)
+            self.lane.set_filter(cairo.FILTER_FAST)
+            self.wet=cairo.LinearGradient(0,793,0,941)
+            for y,a in ((0,0),(.16,.38),(.56,.76),(1,.88)):
+                self.wet.add_color_stop_rgba(y,0,0,0,a)
+
+    def road(self,c,h,t):
+        if self.lane is None:return
+        c.save();c.scale(1200/1672,h/941)
+        c.rectangle(0,798,1672,143);c.clip()
+        distance=travel(t)
+        self.lane.set_matrix(cairo.Matrix(x0=-(distance%1632),y0=-778))
+        c.set_source(self.lane);c.mask(self.wet)
+        # Foreshortened lane reflectors travel faster nearer the camera.
+        for y,speed,length in ((818,1.04,51),(876,1.27,114)):
+            for x in range(-420,1672,420):
+                u=x+(distance*speed)%420
+                v=y+.018*(u-830)
+                for width,opacity in ((5,.10),(1.5,.52)):
+                    c.set_source_rgba(.52,.76,1,opacity)
+                    c.set_line_width(width);c.move_to(u,v)
+                    c.rel_line_to(length,length*.018);c.stroke()
+        c.restore()
+
+    def distant(self,c,h,t):
+        # Reuse the tower atlas, offset and stretch it behind the riverfront.
+        c.save();c.scale(1200/1672,h/941)
+        c.rectangle(506,220,1166,410);c.clip()
+        self.texture.set_matrix(cairo.Matrix(.84,0,0,.75,370-(travel(t)*.073)%self.period,-165))
+        c.set_source(self.texture)
+        haze=cairo.LinearGradient(0,220,0,630)
+        for stop,alpha in ((0,0),(.32,.52),(.74,.87),(1,0)):
+            haze.add_color_stop_rgba(stop,0,0,0,alpha)
+        c.save();c.rectangle(506,220,150,410);c.clip()
+        edge=cairo.LinearGradient(506,0,656,0)
+        edge.add_color_stop_rgba(0,0,0,0,0);edge.add_color_stop_rgba(1,0,0,0,1)
+        c.push_group();c.mask(haze);c.pop_group_to_source();c.mask(edge);c.restore()
+        c.rectangle(656,220,1016,410);c.clip();c.mask(haze);c.restore()
 
     def paint(self,c,h,t,low=False):
         c.save();c.scale(1200/1672,h/941)

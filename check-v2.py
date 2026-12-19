@@ -104,3 +104,16 @@ def skyline_frame(city,t):
 city=aurora.Waterfront()
 assert all(a!=b for a,b in zip(skyline_frame(city,1),skyline_frame(city,1.5)))
 print('PASS moving skyline, reflected lights, petals and vehicle mask')
+
+def depth_frame(scene,t):
+    s=cairo.ImageSurface(cairo.FORMAT_RGB24,1672,941)
+    c=cairo.Context(s);c.scale(1672/1200,1)
+    scene.distant(c,941,t)
+    scene.road(c,941,t)
+    data=s.get_data()
+    def band(a,b):return bytes(data[a*6688:b*6688])
+    assert not any(band(650,798))
+    return band(260,490),band(840,939)
+scene=aurora.Waterfront(cairo.ImageSurface.create_from_png('city.png'))
+assert all(a!=b for a,b in zip(depth_frame(scene,0),depth_frame(scene,.4)))
+print('PASS distant towers and wet road motion')
