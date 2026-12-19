@@ -8,6 +8,7 @@ wm='org.cinnamon.desktop.keybindings.wm'
 lock='org.cinnamon.desktop.screensaver'
 notify='org.cinnamon.desktop.notifications'
 desktop='org.cinnamon.desktop.background'
+motion_id='nova-motion@nova'
 
 def desired(root=None):
     options={wm:{},lock:{'show-clock':True,'allow-media-control':True,'show-info-panel':True,
@@ -19,6 +20,15 @@ def desired(root=None):
         keys=list(Gio.Settings.new(wm).get_strv(key))
         options[wm][key]=keys if binding in keys else keys+[binding]
     if root:
+        if Path('/usr/share/cinnamon/extensions',motion_id,'extension.js').is_file():
+            cinnamon=Gio.Settings.new('org.cinnamon')
+            enabled=list(cinnamon.get_strv('enabled-extensions'))
+            if motion_id not in enabled and '!'+motion_id not in enabled:
+                options['org.cinnamon']['enabled-extensions']=enabled+[motion_id]
+            options['org.cinnamon'].update({'desktop-effects-map':'traditional',
+                'desktop-effects':True,'desktop-effects-workspace':True,
+                'show-tile-hud':True,'show-snap-osd':True})
+            options['org.cinnamon.muffin']={'edge-tiling':True}
         if Path('/usr/share/themes/NOVA-Prism/gtk-3.0/gtk.css').is_file():
             options['org.cinnamon.desktop.interface']={
                 'gtk-theme':'NOVA-Prism','icon-theme':'NOVA-Prism','cursor-theme':'NOVA-Neon'}
@@ -53,7 +63,10 @@ def apply(changes,undo=False):
     for schema,key,old,new in changes:
         obj=Gio.Settings.new(schema)
         val=obj.get_value(key)
-        if val.unpack()==(new if undo else old):
+        if undo and key=='enabled-extensions' and motion_id not in old:
+            # Keep unrelated extensions installed or removed while NOVA was running.
+            obj.set_strv(key,[v for v in val.unpack() if v!=motion_id])
+        elif val.unpack()==(new if undo else old):
             obj.set_value(key,GLib.Variant(val.get_type_string(),old if undo else new))
     Gio.Settings.sync()
 
@@ -74,7 +87,8 @@ class Game:
         self.active=False
         if self.file.exists():self.end()
     def begin(self,boost):
-        changes=patch({notify:{'display-notifications':False}})
+        changes=patch({notify:{'display-notifications':False},
+                       'org.cinnamon':{'desktop-effects':False}})
         previous=read('powerprofilesctl','get') if boost and game_shift_supported() else ''
         tmp=self.file.with_suffix('.tmp')
         tmp.write_text(json.dumps([changes,previous]));tmp.replace(self.file)

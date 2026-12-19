@@ -158,3 +158,12 @@ Trên Linux Mint Cinnamon X11, chạy `bash install.sh` bằng tài khoản desk
 - Chuột phải desktop hoặc mục trong NOVA Files mở menu làm mờ một vùng nhỏ tại thời điểm mở. Nemo và ứng dụng GTK 3 dùng menu màu kính. Thanh tiêu đề và icon phụ thuộc khả năng hỗ trợ theme của ứng dụng. Ứng dụng tự vẽ, sandbox hoặc libadwaita có thể giữ giao diện riêng.
 - Bộ icon NOVA-Prism kế thừa Mint-Y, con trỏ NOVA-Neon kế thừa Bibata và Adwaita. Âm đăng nhập áp dụng khi chọn phiên NOVA. Thông báo dùng âm của Cinnamon. Nút tắt máy và khởi động lại trong NOVA phát âm kết thúc sau xác nhận. Các tùy chọn tắt âm của Cinnamon được giữ nguyên.
 - Nút **Về Cinnamon** phục hồi theme, con trỏ, icon và đường dẫn âm thanh trước đó nếu người dùng chưa đổi chúng trong phiên.
+
+### NOVA Motion
+
+Trên Cinnamon X11, `bash install.sh` cài tiện ích `nova-motion@nova`. Phiên NOVA kích hoạt tiện ích và khôi phục cấu hình khi chuyển về Cinnamon. Tiện ích không cần dịch vụ riêng.
+
+- Cửa sổ thường mở bằng zoom và tăng độ rõ. Hiệu ứng mờ 85 ms được bỏ qua với cửa sổ toàn màn hình hoặc lớn hơn 4,2 triệu điểm ảnh.
+- Thu nhỏ theo đường cong đến icon Dock. Khi kéo thanh tiêu đề, cửa sổ dịch nhẹ theo quán tính và trở về đúng vị trí thả. Kéo sát cạnh hoặc góc rồi thả trong khung gợi ý của Cinnamon để chia màn hình. Một số ứng dụng có kích thước tối thiểu quá lớn để chia đôi.
+- Chuyển workspace bằng bộ chọn trên desktop hoặc phím tắt Cinnamon. Khối lập phương dùng tối đa hai ảnh cửa sổ trên mỗi mặt và giới hạn số điểm ảnh đọc. Màn phụ và chế độ pin dùng biểu tượng thay ảnh cửa sổ. Nếu bật tùy chọn chỉ chuyển workspace trên màn chính, màn phụ giữ nguyên.
+- Gaming Mode tạm dừng hiệu ứng và khôi phục thiết lập khi thoát game. Khi không có thao tác, tiện ích không chạy vòng vẽ hay hẹn giờ riêng.

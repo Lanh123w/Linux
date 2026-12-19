@@ -71,7 +71,14 @@ with tempfile.TemporaryDirectory() as tmp:
     anim.lock_changed(GLib.Variant('(b)',(True,)))
     anim.lock_changed(GLib.Variant('(b)',(False,)))
     anim.switch(screen,Workspace(0))
-    assert names==['portal','cube']
+    anim.battery=True
+    with patch.object(effects,'snapshot',side_effect=AssertionError('unexpected readback')):
+        anim.switch(screen,Workspace(2))
+    anim.gaming=True
+    anim.switch(screen,Workspace(0))
+    anim.gaming=False;anim.locked=True
+    anim.switch(screen,Workspace(0))
+    assert names==['portal','cube','cube']
     print('PASS unlock and workspace frames')
 
 # The moving wheels, spray and road reflections must stay inside the car region.

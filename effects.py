@@ -77,7 +77,7 @@ class Motion:
     def __init__(self,geo,bg,screen):
         self.geo=geo;self.bg=bg;self.screen=screen;self.layer=None
         self.last=screen.get_active_workspace()
-        self.locked=False;self.gaming=False;self.fps=None;self.target=None;self.hud=None
+        self.locked=False;self.gaming=False;self.battery=False;self.fps=None;self.target=None;self.hud=None
     def animate(self,paint,duration):
         if self.gaming or self.locked:return
         if self.layer:self.layer.destroy()
@@ -87,11 +87,17 @@ class Motion:
             c.set_operator(cairo.OPERATOR_CLEAR);c.paint();c.set_operator(cairo.OPERATOR_OVER)
             c.scale(self.geo.width/960,self.geo.height/540)
             paint(c,min(1,(time.monotonic()-start)/duration))
+        last_frame=0
         def frame(*args):
+            nonlocal last_frame
             if self.layer is not layer:return False
-            if self.locked or time.monotonic()-start>duration:
+            if self.locked or self.gaming or time.monotonic()-start>duration:
                 layer.destroy();self.layer=None;return False
-            layer.queue_draw();return True
+            now=time.monotonic()
+            if now-last_frame>=1/(32 if self.battery else 64):
+                last_frame=now
+                layer.queue_draw()
+            return True
         layer.connect('draw',draw);layer.add_tick_callback(frame);layer.show()
     def lock_changed(self,*args):
         was=self.locked
@@ -115,15 +121,22 @@ class Motion:
         c.set_source_surface(self.bg);c.paint();c.restore()
         g=self.geo
         c.scale(960/g.width,540/g.height)
-        remaining=3
-        for win in self.screen.get_windows_stacked():
+        # Bound transient image reads on high-DPI displays. Prioritize visible
+        # top windows, then composite in normal stacking order.
+        budget=0 if self.battery else 4200000
+        visible=[]
+        for win in reversed(self.screen.get_windows_stacked()):
             if win.is_skip_tasklist() or win.is_minimized() or not win.is_on_workspace(ws):continue
             x,y,w,h=win.get_geometry();x-=g.x;y-=g.y
             if x+w<=0 or y+h<=0 or x>=g.width or y>=g.height:continue
+            capture=0<w*h<=budget and len(visible)<2
+            if capture:budget-=w*h
+            visible.append((win,x,y,w,h,capture))
+            if len(visible)>=8:break
+        for win,x,y,w,h,capture in reversed(visible):
             c.save();c.translate(x,y)
             c.set_source_rgba(.04,.06,.18,.95);c.rectangle(0,0,w,h);c.fill()
-            shot=snapshot(win,(720,405)) if remaining else None
-            remaining=max(0,remaining-1)
+            shot=snapshot(win,(640,360)) if capture else None
             if shot:
                 c.save();c.scale(w/shot.get_width(),h/shot.get_height())
                 Gdk.cairo_set_source_pixbuf(c,shot,0,0);c.paint();c.restore()
@@ -134,7 +147,11 @@ class Motion:
     def switch(self,screen,old):
         new=screen.get_active_workspace()
         if not old or not new or new==old or self.gaming or self.locked:return
+        if self.layer:
+            self.layer.destroy();self.layer=None
         faces=[self.face(old),self.face(new)]
+        strips=24 if self.battery else 48
+        step=960/strips
         reverse=new.get_number()<old.get_number()
         def cube(c,p):
             c.set_source_rgb(.018,.021,.08);c.paint()
@@ -142,17 +159,29 @@ class Motion:
             if reverse:angle=-angle
             for i,face in enumerate(faces):
                 a=angle-i*math.copysign(math.pi/2,-1 if reverse else 1)
+                # Perspective projection of adjacent faces sharing one hinge.
+                ca,sa=math.cos(a),math.sin(a)
+                retreat=.22*math.sin(math.pi*p)
                 def project(u):
-                    z=1-(math.cos(a)+u*math.sin(a))
-                    scale=1/(1+.32*z+.22*math.sin(math.pi*p))
-                    return 480+480*(u*math.cos(a)-math.sin(a))*scale,scale
-                for j in range(80):
-                    x,k=project(j/40-1);end,_=project((j+1)/40-1)
-                    if end<=x:continue
-                    c.save();c.translate(x,270*(1-k));c.scale((end-x+.6)/12,k)
-                    c.rectangle(0,0,12,540);c.clip();c.set_source_surface(face,-12*j,0);c.paint()
-                    c.set_source_rgba(.01,.01,.09,.45*(1-math.cos(a)));c.paint();c.restore()
-        self.animate(cube,.36)
+                    z=1-(ca+u*sa)
+                    scale=1/(1+.32*z+retreat)
+                    return 480+480*(u*ca-sa)*scale,scale
+                x,k=project(-1)
+                shade=.45*(1-ca)
+                for j in range(strips):
+                    end,next_k=project(2*(j+1)/strips-1)
+                    if end>x:
+                        mid=(k+next_k)*.5
+                        c.save();c.translate(x,270*(1-mid));c.scale((end-x+.6)/step,mid)
+                        c.rectangle(0,0,step,540);c.clip();c.set_source_surface(face,-step*j,0)
+                        c.get_source().set_filter(cairo.FILTER_FAST if self.battery else cairo.FILTER_BILINEAR)
+                        c.paint()
+                        c.set_source_rgba(.01,.01,.09,shade);c.paint();c.restore()
+                    x,k=end,next_k
+            hinge,depth=project(-1 if not reverse else 1)
+            c.set_source_rgba(.4,.8,1,.65*math.sin(math.pi*p))
+            c.set_line_width(1.25);c.move_to(hinge,270*(1-depth));c.line_to(hinge,270*(1+depth));c.stroke()
+        self.animate(cube,.26 if self.battery else .34)
     def count(self,target):
         conn=display.Display()
         try:

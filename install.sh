@@ -53,6 +53,8 @@ for f in start.sh install-login.sh install-visuals.sh login/nova-login;do bash -
 if [[ ${1:-} == --check ]];then
     bash install-visuals.sh --stage "$tmp"
     test -x "$tmp/usr/local/share/nova/start.sh"
+    test -s "$tmp/usr/share/cinnamon/extensions/nova-motion@nova/extension.js"
+    test -s "$tmp/usr/share/cinnamon/extensions/nova-motion@nova/metadata.json"
     test -s "$tmp/usr/share/themes/NOVA-Prism/gtk-3.0/gtk.css"
     test -s "$tmp/usr/share/icons/NOVA-Neon/cursors/left_ptr"
     test -s "$tmp/usr/share/icons/NOVA-Prism/scalable/folder.svg"

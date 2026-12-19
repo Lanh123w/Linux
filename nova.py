@@ -1253,7 +1253,15 @@ animation=effects.Motion(geo,background_surface,screen)
 playing_file=Path(os.environ.get('XDG_STATE_HOME',Path.home()/'.local/state'))/'nova-os'/('playing-'+str(os.getpid()))
 if '--shell' in sys.argv:
     if not secondary:
-        screen.connect('active-workspace-changed',animation.switch)
+        def switch_desktops(source,old):
+            if gaming or animation.locked:return
+            animation.switch(source,old)
+            if not Gio.Settings.new('org.cinnamon.muffin').get_boolean('workspaces-only-on-primary'):
+                for view in globals().get('other_outputs',[]):
+                    # Secondary desktops use the low-cost cube without pixel readbacks.
+                    view.animation.battery=True
+                    view.animation.switch(source,old)
+        screen.connect('active-workspace-changed',switch_desktops)
         screen.connect('window-opened',watch_window)
         screen.connect('window-closed',forget_window)
         for win in screen.get_windows():watch_window(None,win)
@@ -1265,6 +1273,7 @@ def monitor_policy():
     global gaming,on_battery,covered
     was_covered=covered
     on_battery=value('/sys/class/power_supply/AC*/online','1')=='0' or value('/sys/class/power_supply/BAT*/status')=='Discharging'
+    animation.battery=on_battery
     covered=False;game=None;local_game=None
     current=screen.get_active_workspace()
     enabled=config.get('gaming',True)
@@ -1281,6 +1290,7 @@ def monitor_policy():
     if was_covered and not covered:window.queue_draw()
     if gaming!=bool(game):
         gaming=bool(game);animation.gaming=gaming;sync_theme()
+        for view in globals().get('other_outputs',[]):view.animation.gaming=gaming
         d['gaming']=gaming;window.queue_draw()
         if '--shell' in sys.argv:
             if gaming:playing_file.touch()

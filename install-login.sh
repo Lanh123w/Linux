@@ -10,7 +10,10 @@ elif [ "$(id -u)" != 0 ]; then
   exit 1
 fi
 base="$dest/usr/local/share/nova"
+motion="$dest/usr/share/cinnamon/extensions/nova-motion@nova"
 if [ "${1:-}" = --remove ]; then
+  rm -f "$motion/extension.js" "$motion/metadata.json"
+  rmdir "$motion" 2>/dev/null || :
   # Leave user additions and customized resources intact.
   /usr/bin/python3 -B - <<'PYTHON'
 import design,tempfile
@@ -31,6 +34,8 @@ PYTHON
   for f in start.sh nova.py aurora.py runtime.py input_mode.py connections.py effects.py system_info.py session.py chrome_host.py explorer.py inbox.py city.png nova.svg; do rm -f "$base/$f"; done
   exit
 fi
+install -d "$motion"
+install -m644 nova-motion@nova/extension.js nova-motion@nova/metadata.json "$motion/"
 install -d "$base/xdg/autostart" "$dest/usr/local/bin" "$dest/usr/share/xsessions"
 /usr/bin/python3 -B design.py "$dest/usr/share"
 install -m644 nova.py aurora.py runtime.py input_mode.py connections.py effects.py system_info.py session.py chrome_host.py explorer.py inbox.py city.png nova.svg "$base/"
