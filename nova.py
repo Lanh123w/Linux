@@ -612,9 +612,9 @@ def panel():
         if i<2:txt(x,123,'Thiết bị ›' if i==1 else 'Chọn mạng ›',9,muted,False,True)
         hit(920+x-30,y+44,60,76,fn)
     for i,key in enumerate(['bright','volume']):
-        v=d.get(key);b=154+i*37
+        v=slider_level(key,d.get(key));b=154+i*37
         if key=='bright' and external_display.name:
-            for j,(label,current,name) in enumerate([('Laptop',v,'bright'),(external_display.name+('' if external_display.bus else ' • mềm'),external_display.level,'external')]):
+            for j,(label,current,name) in enumerate([('Laptop',v,'bright'),(external_display.name+('' if external_display.bus else ' • mềm'),slider_level('external',external_display.level),'external')]):
                 xx=15+j*124
                 txt(xx,b-5,label,9,muted,False,False,80)
                 txt(xx+85,b-5,str(current)+'%' if current!=None else '—',9)
@@ -750,8 +750,75 @@ def draw_timeline():
         c.set_line_width(2.15);c.set_line_cap(cairo.LINE_CAP_ROUND);c.stroke()
 def fraction(e):
     return max(0,min(1,((e.x_root-geo.x)/scale-946)/218))
+# Only the GTK thread owns the target and in-flight state. Each device has
+# one outstanding command and at most one newer target, even on slow DDC buses.
+sliding=None
+targets={}
+busy_levels=set()
+confirmed={}
+
+def slider_level(key,actual):
+    if key in confirmed and (not sliding or sliding[0]!=key) and d.get('level_sample',0)>=confirmed[key]:
+        confirmed.pop(key)
+        targets.pop(key,None)
+    return targets.get(key,actual)
+
+def redraw_levels():
+    y=max(37,min(108,H-570))
+    window.queue_draw_area(int(926*scale),int((y+128)*scale+geo.y-window.get_position()[1]),
+                           math.ceil(260*scale),math.ceil(84*scale))
+    if quick:layers['quick'].queue_draw_area(0,int(128*scale),math.ceil(272*scale),math.ceil(85*scale))
+
+def write_level(key,v):
+    if key=='external':
+        external_display.change(v)
+        return
+    cmd=[*power,brightness+'SetPercentage',str(v)] if key=='bright' else [
+        'pactl','set-sink-volume','@DEFAULT_SINK@',str(v)+'%']
+    subprocess.run(cmd,timeout=4,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+
+def send_level(key):
+    v=targets[key]
+    def worker():
+        ok=True
+        try:write_level(key,v)
+        except (OSError,subprocess.SubprocessError):ok=False
+        GLib.idle_add(level_done,key,v,ok)
+    threading.Thread(target=worker,daemon=True).start()
+    return False
+
+def level_done(key,v,ok):
+    if targets[key]!=v:
+        GLib.timeout_add(16,send_level,key)
+        return False
+    busy_levels.discard(key)
+    if not ok or key=='external':
+        targets.pop(key)
+        if not ok:message('Không thể chỉnh '+('âm lượng' if key=='volume' else 'độ sáng'))
+    else:
+        # Ignore samples collected before this command completed.
+        confirmed[key]=time.monotonic()
+    redraw_levels()
+    return False
+
+def slide(e):
+    key,left,length=sliding
+    minimum=0 if key=='volume' else (5 if external_display.bus else 25) if key=='external' else 1
+    x=(e.x_root-geo.x)/scale
+    v=max(minimum,min(100,round((x-left)*100/length)))
+    if targets.get(key)==v:return
+    confirmed.pop(key,None)
+    targets[key]=v
+    redraw_levels()
+    if key not in busy_levels:
+        busy_levels.add(key)
+        send_level(key)
+
 def motion(w,e):
     global scrub
+    if sliding:
+        slide(e)
+        return True
     if scrub:
         scrub=(scrub[0],fraction(e))
         repaint_bar()
@@ -865,11 +932,18 @@ def press(w,e):
 
 def begin_press(w,e):
     global drag
-    global press_point,scrub
+    global press_point,scrub,sliding
+    sliding=None
     scrub=None
     if not secondary and w in (window,layers['quick']) and not inbox.visible and not devices.kind and getattr(e,'button',1)==1:
         x=(e.x_root-geo.x)/scale
         y=(e.y_root-geo.y)/scale-max(37,min(108,H-570))
+        yy=(e.y_root-geo.y)/scale
+        for a,b,l,h,fn in reversed(regions.get(w,[])):
+            if fn in ('bright','external','volume') and a-4<=x<=a+l+4 and b<=yy<b+h:
+                sliding=(fn,a,l)
+                slide(e)
+                return
         if 940<=x<=1170 and 327<=y<=359:
             timeline=d.get('timeline')
             if timeline and timeline[2]>0 and timeline[5]:
@@ -893,7 +967,11 @@ def click(w,e):
     return True
 
 def dispatch_click(w,e):
-    global drag,scrub
+    global drag,scrub,sliding
+    if sliding:
+        slide(e)
+        sliding=None
+        return
     if scrub:
         target=(scrub[0],fraction(e))
         scrub=None
@@ -939,12 +1017,7 @@ def dispatch_click(w,e):
                 run('gdbus','call','--session','--dest','org.blueman.Applet',
                     '--object-path','/org/blueman/Applet','--method',
                     'org.blueman.Applet.SetBluetoothStatus','false' if d.get('bt') else 'true')
-            elif isinstance(fn,str):
-                v=str(max(1,round((x-a)*100/l)))+'%'
-                if fn=='external':external_display.change(v[:-1])
-                elif fn=='bright':run(*power,brightness+'SetPercentage',v[:-1])
-                else:run('pactl','set-sink-volume','@DEFAULT_SINK@',v)
-            else:fn()
+            elif callable(fn):fn()
             break
     else:quick=False;close_menu()
     refresh()
@@ -972,7 +1045,7 @@ def tick():
     if opened and old!=hover and (x>344 or x<0) and 0<=old[0]<=344:
         if not layers['wheel'].get_window() or not (layers['wheel'].get_window().get_device_position(pointer)[3] & Gdk.ModifierType.BUTTON1_MASK):close_menu()
     if not secondary and 1185<x<1200 and 0<=y<8 and not quick and old[1]>=8:settings()
-    if quick and not scrub and old!=hover and (x<0 or x>1200 or y<0 or y>H):quick=False
+    if quick and not sliding and not scrub and old!=hover and (x<0 or x>1200 or y<0 or y>H):quick=False
     global popup_frost
     if not quick:
         if layers['quick'].get_visible():window.queue_draw()
@@ -1266,7 +1339,7 @@ def periodic():
             runtime.pageout_pixels(background_surface)
             if waterfront is not None:runtime.pageout_pixels(waterfront.strip)
     if animation.locked:return True
-    if external_display.name:
+    if external_display.name and 'external' not in busy_levels:
         shared=Path(GLib.get_user_runtime_dir())/'nova-external-level'
         try:
             output,num=shared.read_text().split()

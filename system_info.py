@@ -32,13 +32,14 @@ def monitor():
             data['gpu_label']='RTX' if usage is not None else 'RTX'
             nums=[cpu,usage,ram]
             for h,n in zip(history,nums): h.append(n or 0)
+            sampled=time.monotonic()
             volume=read('pactl','get-sink-volume','@DEFAULT_SINK@').split('%')[0].split()
             bright=read(*power,brightness+'GetPercentage').split(' ')[-1].rstrip(',)')
             maximum='100'
             music,playing,art=player()
             fans=[value(str(f)) for f in sorted(Path('/sys/class/hwmon').glob('hwmon*/fan*_input'))]
             profile=read('powerprofilesctl','get')
-            data.update(nums=nums,temp=temp or '—',gpu_temp=gpu[1].strip() if len(gpu)>1 and gpu[1].strip().isdigit() else '—',fans=[v for v in fans if v.isdigit()][:2],
+            data.update(level_sample=sampled,nums=nums,temp=temp or '—',gpu_temp=gpu[1].strip() if len(gpu)>1 and gpu[1].strip().isdigit() else '—',fans=[v for v in fans if v.isdigit()][:2],
               wifi=read('nmcli','radio','wifi')=='enabled',bt='Powered: yes' in read('bluetoothctl','show'),
               battery=value('/sys/class/power_supply/BAT*/capacity'),
               volume=int(volume[-1]) if volume and volume[-1].isdigit() else None,

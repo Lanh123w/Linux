@@ -38,6 +38,37 @@ def test():
         tap(layers['top'],850,20)
         assert layers['quick'].get_visible()
         print('quick',layers['quick'].get_position())
+        # Simulate a slow display bus, with rapid motion and release off track.
+        def test_levels():
+            global write_level,external_display
+            original,display=write_level,external_display
+            calls=[]
+            def delayed(key,v):
+                calls.append((key,v))
+                time.sleep(.08)
+            try:
+                write_level=delayed
+                external_display=SimpleNamespace(name='DP-test',level=58,bus=None)
+                pane=layers['quick']
+                pane.queue_draw()
+                wait(.25)
+                for key in ('bright','external','volume'):
+                    a,b,l,h,_=next(r for r in regions[pane] if r[-1]==key)
+                    def point(frac):return event(a+l*frac,b+h/2)
+                    press(pane,point(.4))
+                    assert slider_level(key,0)==40
+                    for n in range(100):motion(pane,point(n/100))
+                    assert slider_level(key,0)==99
+                    click(pane,point(1.2))
+                    assert targets[key]==100 and sliding is None
+                    wait(.5)
+                    assert [v for k,v in calls if k==key]==[40,100],calls
+                    assert key not in busy_levels
+                print('PASS instant press, drag, coalesced writes and bounded release')
+            finally:
+                write_level,external_display=original,display
+                targets.clear();confirmed.clear()
+        test_levels()
         tap(layers['quick'],1086,max(37,min(108,H-570))+70)
         assert prefs.exists()
         assert light==json.loads(prefs.read_text())['light']
@@ -110,13 +141,14 @@ bluetooth_devices=lambda:commands.append(('blueman-manager',))
 has_gmax=True
 fan_control=lambda key:commands.append(('powerprofilesctl','set',key))
 run=lambda *args:commands.append(args)
+write_level=lambda key,v:commands.append((key,v))
 settings()
 settings()
 refresh();wait()
 base=max(37,min(108,H-570))
 for x,y in [(960,70),(1023,70),(1020,154),(1020,191),(1110,236)]:
     tap(layers['quick'],x,base+y)
-assert [cmd[0] for cmd in commands]==['cinnamon-settings','blueman-manager','gdbus','pactl','powerprofilesctl'],commands
+assert [cmd[0] for cmd in commands]==['cinnamon-settings','blueman-manager','bright','volume','powerprofilesctl'],commands
 assert commands[0]==('cinnamon-settings','network')
 right=event(960,base+70)
 right.button=3

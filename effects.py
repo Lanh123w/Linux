@@ -42,13 +42,10 @@ class Brightness:
         if not self.name:return
         target=max(5 if self.bus else 25,min(100,int(value)))
         cmd=['ddcutil','--bus',self.bus,'setvcp','10',str(round(self.maximum*target/100))] if self.bus else ['xrandr','--output',self.name,'--brightness',str(target/100)]
-        def worker():
-            try:
-                subprocess.run(cmd,check=True,timeout=6)
-                self.level=target
-                (Path(GLib.get_user_runtime_dir())/'nova-external-level').write_text(f'{self.name} {target}')
-            except (OSError,subprocess.SubprocessError):pass
-        threading.Thread(target=worker,daemon=True).start()
+        # Called by the serialized slider worker, never on the GTK thread.
+        subprocess.run(cmd,check=True,timeout=6,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        self.level=target
+        (Path(GLib.get_user_runtime_dir())/'nova-external-level').write_text(f'{self.name} {target}')
 
 def snapshot(win,size):
     """Only request the window's own redirected pixels; never capture unrelated windows."""
