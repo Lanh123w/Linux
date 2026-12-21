@@ -1,5 +1,5 @@
 """Single-surface landscapes and lightweight animated overlays for NOVA."""
-import random,gi
+import gi
 gi.require_version("Gtk","3.0")
 gi.require_version("Gdk","3.0")
 from math import sin,cos,pi
@@ -8,152 +8,107 @@ import cairo
 import aurora
 from gi.repository import Gtk,Gdk,GdkPixbuf
 
-names={'city':'Thành phố neon','polar':'Hồ cực quang','sunset':'Hoàng hôn điện tử','orbit':'Vành đai vũ trụ'}
+names={'polar':'Hồ cực quang','sunset':'Chiều hoa anh đào','orbit':'Vành đai vũ trụ','city':'Thành phố neon'}
 root=Path(__file__).resolve().parent
-def color(c,col,a=1):
-    c.set_source_rgba(*aurora.rgb(col),a)
 
-def wash(c,y,h,*colors):
-    grad=cairo.LinearGradient(0,y,0,y+h)
-    for i,col in enumerate(colors):grad.add_color_stop_rgb(i/(len(colors)-1),*aurora.rgb(col))
-    c.set_source(grad);c.rectangle(0,y,1200,h);c.fill()
+def source(key):
+    return root/'city.png' if key=='city' else root/'wallpapers'/(key+'.jpg')
 
-def circle(c,x,y,r):
-    c.new_path();c.arc(x,y,r,0,2*pi)
-
-def hills(c,rng,base,amp,col,trees=False):
-    y=base
-    color(c,col)
-    c.move_to(0,675)
-    for x in range(0,1205,4):
-        y+=rng.uniform(-6,6)+(base-y)*.12
-        v=y-amp*(.46+.32*cos(.011*x)+.22*sin(.035*x))*min(1,abs(x-556)/285)
-        c.line_to(x,v)
-        if trees:
-            size=rng.uniform(4,37)*(1+abs(x-556)/410)
-            c.line_to(x+2,v-size);c.line_to(x+4,v)
-    c.line_to(1200,675);c.close_path();c.fill()
-
-def ribbon(c,t,low):
-    # A pair of translucent curtains with a thin luminous lower edge.
-    for j,col in enumerate(('56ffd9','778dff')):
-        pts=[]
-        for x in range(0,1225,24 if low else 12):
-            y=233+j*46+46*sin(x*.008+t*.28+j)+22*sin(x*.015-t*.42)+10*cos(x*.038+t*.5)
-            pts.append((x,y))
-        for dy,a in ((100,.09),(48,.15),(15,.32)):
-            c.new_path()
-            for x,y in pts:c.line_to(x,y)
-            for x,y in reversed(pts):c.line_to(x,y-dy*(1+.29*sin(x*.024+t)))
-            color(c,col,a);c.close_path();c.fill()
-        color(c,col,.65);c.set_line_width(1.3)
-        for x,y in pts:c.line_to(x,y)
-        c.stroke()
-
-def ring(c,front):
-    c.save();c.translate(546,326);c.rotate(-.27);c.scale(1,.22)
-    for r,w,col,a in [(314,59,'9273ea',.34),(321,20,'c090ff',.55),(294,9,'ffe2ef',.85),
-                       (342,4,'abbaff',.91),(368,3,'f3b5ff',.69),(280,2,'63e9ff',.82)]:
-        color(c,col,a);c.set_line_width(w)
-        c.arc(0,0,r,0 if front else pi,pi if front else 2*pi);c.stroke()
-    c.restore()
-
-def base(key,width=1280):
-    if key=='city':return cairo.ImageSurface.create_from_png(str(root/'city.png'))
-    out=cairo.ImageSurface(cairo.FORMAT_RGB24,width,width*9//16)
-    c=cairo.Context(out);c.scale(width/1200,out.get_height()/675)
-    rng=random.Random(741)
-    palettes={'polar':('040f25','143e65','2c9e99','07142e'),
-              'sunset':('130c38','701570','ff5e80','180d40'),
-              'orbit':('030419','1b1046','332266','070a27')}
-    wash(c,0,675,*palettes[key])
-    for _ in range(1300 if key=='orbit' else 510):
-        x=rng.randrange(1200);y=rng.randrange(675 if key=='orbit' else 350)
-        color(c,'e5faff',rng.uniform(.16,.85))
-        circle(c,x,y,rng.uniform(.3,1.22));c.fill()
-    if key=='polar':
-        aurora.glow(c,546,352,297,'4cffe0',.53)
-        circle(c,554,314,43);color(c,'eaffff');c.fill()
-        for i,col in enumerate(('245584','1a426c','0a2448')):
-            hills(c,rng,398+i*17,117-i*8,col)
-        wash(c,425,250,'457699','1b395b','07152d')
-        for _ in range(1350):
-            x=rng.randrange(1200);y=rng.randrange(426,675)
-            color(c,'8bf5fa' if abs(x-550)<rng.randrange(25,128) else '65bcef',rng.uniform(.09,.45))
-            c.rectangle(x,y,rng.uniform(3,42),.9);c.fill()
-        hills(c,rng,712,212,'09152e',True)
-        hills(c,rng,771,259,'040b1c',True)
-    elif key=='sunset':
-        aurora.glow(c,553,328,330,'ff5b51',.77)
-        c.save();circle(c,553,333,154);c.clip()
-        c.rectangle(390,175,330,120)
-        for i in range(12):c.rectangle(390,295+i*16,330,15-i*.96)
-        c.clip();wash(c,175,320,'fff5a6','ff9c62','ff298c');c.restore()
-        for j,col in enumerate(('8e3277','531963','211046','110b2d')):
-            hills(c,rng,425+j*16,148-j*9,col)
-        wash(c,460,215,'592260','1e0e3e','09091e')
-        color(c,'c16df8',.74);c.set_line_width(1)
-        for i in range(-22,23):
-            c.move_to(553+i*8,460);c.line_to(553+i*102,675)
-        c.stroke()
-        color(c,'ff87ce');c.rectangle(0,460,1200,2);c.fill()
-    else:
-        for _ in range(90):
-            x=rng.randrange(1200)
-            aurora.glow(c,x,480-x*.28+rng.uniform(-90,90),rng.uniform(15,145),
-                        rng.choice(('4e73ff','dd54ff','f490e6')),.16)
-        aurora.glow(c,546,326,295,'767bff',.8)
-        ring(c,False)
-        c.save();circle(c,546,326,160);c.clip()
-        grad=cairo.RadialGradient(459,196,4,467,216,249)
-        for pos,col in ((0,'ffebcf'),(.26,'ff9edc'),(.53,'8466ea'),(.81,'231651'),(1,'080d26')):
-            grad.add_color_stop_rgb(pos,*aurora.rgb(col))
-        c.set_source(grad);c.paint()
-        c.translate(546,326);c.rotate(-.27)
-        for _ in range(95):
-            color(c,'ffccec',rng.uniform(.03,.12));c.rectangle(-180,rng.uniform(-160,160),360,rng.uniform(.4,3));c.fill()
-        c.restore();ring(c,True)
-        hills(c,rng,644,88,'100d32');hills(c,rng,697,121,'07091b')
+def base(key,width=None):
+    if key=='city':return cairo.ImageSurface.create_from_png(str(source(key)))
+    if width is None:
+        display=Gdk.Display.get_default()
+        width=max((display.get_monitor(i).get_geometry().width for i in range(display.get_n_monitors())),default=1920) if display else 1920
+    width=min(3840,width)
+    height=round(width*9/16)
+    pixels=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(source(key)),width,height,False)
+    out=cairo.ImageSurface(cairo.FORMAT_RGB24,width,height)
+    c=cairo.Context(out)
+    Gdk.cairo_set_source_pixbuf(c,pixels,0,0);c.paint()
     return out
 
+def mist(c,x,y,w,h,col,a):
+    c.save();c.translate(x,y);c.scale(1,h/w)
+    aurora.glow(c,0,0,w,col,a)
+    c.restore()
+
+def polar(c,t,low):
+    # Sweep narrow luminous curtains along the photographed ridgeline.
+    for i in range(26 if low else 50):
+        u=(i*.618034+t*.036)%1
+        x=538+u*630
+        y=370-.42*(x-538)+45*sin(6*u+t*.6)
+        length=90+46*sin(17*u+t*1.1)
+        c.save();c.translate(x,y);c.rotate(.23)
+        mist(c,0,0,18,length,'49ffcd',.22*sin(pi*u)**2)
+        c.restore()
+    for i in range(45 if low else 106):
+        phase=i*2.39
+        y=592+(i*43.37+t*12)%205
+        x=819+250*sin(phase)+24*sin(phase+t*.85)
+        alpha=(.5+.5*sin(t*2.3+phase))*.65*sin(pi*(y-592)/205)
+        mist(c,x,y,12+(y-592)*.19,2.1,'7fffea',alpha)
+    aurora.glow(c,324,552,57,'ffac48',.24+.09*sin(3*t))
+    for i in range(28 if low else 65):
+        z=.4+.6*((i*.382)%1)
+        x=(i*541.37-t*24*z+19*sin(t+i))%1672
+        y=(i*132.73+t*59*z)%941
+        c.set_source_rgba(.86,.97,1,z*.8)
+        c.arc(x,y,2.25*z,0,2*pi);c.fill()
+
+def sunset(c,t,low):
+    for i in range(5):
+        mist(c,408+238*sin(.16*t+i),599+i*38,218,34,'ffd0f2',.14)
+    for i,(x,y) in enumerate(((1016,286),(985,395),(958,503),(1195,592),(1358,267),(1580,602))):
+        aurora.glow(c,x,y,44,'ffb338',.35+.18*sin(4*t+i)+.06*cos(t*7))
+    aurora.glow(c,550,476,152,'ffab56',.19+.09*sin(t*.7))
+    for i in range(24 if low else 52):
+        z=(i*.38197)%1
+        age=(t/(7+z*6)+i*.618)%1
+        phase=i*2.399+t*(1.3+z)
+        x=(i*181.3)%815+age*720+48*sin(phase)
+        y=age*962+13*cos(phase*1.75)
+        size=3+7*z*z
+        alpha=min(1,age*8,(1-age)*8)
+        c.save();c.translate(x,y);c.rotate(phase+.55*sin(phase))
+        c.scale(size,size*(.17+.56*abs(cos(phase*1.3))))
+        c.move_to(-1,0);c.curve_to(-.1,-1.28,1,-.9,1,-.16)
+        c.line_to(.67,0);c.curve_to(1.5,.81,-.05,1,-1,0)
+        c.set_source_rgba(1,.52+.3*z,.72+.2*z,.96*alpha);c.fill()
+        c.set_source_rgba(1,.97,.88,.75*alpha)
+        c.set_line_width(.13);c.move_to(-.8,0);c.line_to(.65,0);c.stroke()
+        c.restore()
+
+def orbit(c,t,low):
+    # Orbit debris along the visible near rim in perspective.
+    for i in range(17 if low else 38):
+        u=(i*.618+t*(.043+.005*(i%3)))%1
+        x=38+1540*u
+        y=641-455*u-93*u*u+17*sin(i*8.4)
+        aurora.glow(c,x,y,3+i%5,'e0caff',.90*sin(pi*u))
+    for i in range(4):
+        age=(t/6.2+.27*i)%1
+        x=1570-age*530
+        y=53+96*i+age*174
+        g=cairo.LinearGradient(x,y,x+93,y-31)
+        g.add_color_stop_rgba(0,.7,.95,1,.9*sin(pi*age))
+        g.add_color_stop_rgba(1,.65,.45,1,0)
+        c.set_source(g);c.set_line_width(1.8);c.move_to(x,y);c.rel_line_to(93,-31);c.stroke()
+        aurora.glow(c,x,y,10,'acfaff',sin(pi*age))
+    for i,(x,y) in enumerate(((480,850),(1494,713),(372,799),(1368,726))):
+        aurora.glow(c,x,y,63,'34caff',.26+.21*sin(t*2+i))
+    for i in range(27 if low else 60):
+        x=1110+(i*151.32)%550
+        y=(i*289.31)%550
+        aurora.glow(c,x,y,3+i%6,'ffcfff',.5+.49*sin(t*2+i))
+
 def motion(c,h,key,t,low):
-    c.save();c.scale(1,h/675)
-    if key=='polar':
-        ribbon(c,t,low)
-        for i in range(28 if low else 66):
-            y=427+(i*79.31)%180
-            x=540+sin(i*32.4)*(.55*(y-425)+52)+14*sin(t*1.5+i)
-            color(c,'baffff',.43+.28*sin(i+t*2));c.rectangle(x,y,9+i%24,1.6);c.fill()
-    elif key=='sunset':
-        for i in range(14):
-            u=((i+t*1.07)%14)/14
-            color(c,'fc72ff',.3+.55*u)
-            c.rectangle(0,460+215*u**2,1200,.9+u);c.fill()
-        for i in range(12):
-            x=(t*35+317*i)%1200
-            aurora.glow(c,x,460,15,'ff79e4',.66)
-    elif key=='orbit':
-        for i in range(6 if low else 12):
-            a=(t*.21+i*2.4)%(2*pi)
-            if a>pi and abs(cos(a))<.54:continue
-            r=294+(i%3)*24
-            x,y=r*cos(a),.22*r*sin(a)
-            x,y=546+x*cos(.27)+y*sin(.27),326+y*cos(.27)-x*sin(.27)
-            aurora.glow(c,x,y,10,'86dbff',.9)
-            color(c,'ffefff');circle(c,x,y,1.7);c.fill()
-    for i in range(16 if low else 36):
-        x=(i*331.73+t*(3+i%5))%1200
-        y=40+(i*81.62)%308
-        aurora.glow(c,x,y,4+i%4,'e4faff',.45+.4*sin(i+t*1.7))
+    c.save();c.scale(1200/1672,h/941)
+    {'polar':polar,'sunset':sunset,'orbit':orbit}[key](c,t,low)
     c.restore()
 
 def thumbnail(key):
-    if key=='city':
-        return GdkPixbuf.Pixbuf.new_from_file_at_scale(str(root/'city.png'),288,162,False)
-    surface=base(key,288)
-    c=cairo.Context(surface);c.scale(.24,.24)
-    motion(c,675,key,3.5,False)
-    return Gdk.pixbuf_get_from_surface(surface,0,0,288,162)
+    return GdkPixbuf.Pixbuf.new_from_file_at_scale(str(source(key)),288,162,False)
 
 def choose(owner,current):
     dialog=Gtk.Dialog(title='NOVA  •  Hình nền động',transient_for=owner,modal=True)
@@ -181,7 +136,7 @@ def choose(owner,current):
         btn=Gtk.Button()
         box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=7,margin=5)
         box.add(Gtk.Image.new_from_pixbuf(thumbnail(key)))
-        box.add(Gtk.Label(label=('✓   ' if current==key else '')+label))
+        box.add(Gtk.Label(label=('✓   ' if current==key else '')+label+('   ·   4K' if key!='city' else '')))
         btn.add(box)
         if current==key:btn.get_style_context().add_class('suggested-action')
         btn.connect('clicked',lambda _,index=i:dialog.response(index+1))

@@ -54,6 +54,7 @@ for f in start.sh install-login.sh install-visuals.sh login/nova-login;do bash -
 if [[ ${1:-} == --check ]];then
     bash install-visuals.sh --stage "$tmp"
     for file in nova.py landscapes.py aurora.py system_info.py city.png; do cmp "$file" "$tmp/usr/local/share/nova/$file"; done
+    for scene in polar sunset orbit;do cmp "wallpapers/$scene.jpg" "$tmp/usr/local/share/nova/wallpapers/$scene.jpg";done
     /usr/bin/python3 -B check-v2.py
     test -x "$tmp/usr/local/share/nova/start.sh"
     test -s "$tmp/usr/share/cinnamon/extensions/nova-motion@nova/extension.js"

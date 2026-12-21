@@ -1390,16 +1390,13 @@ def scenery_frame():
     if active and landscape and not covered and config.get('live',True):
         if now-last_scene>=(.23 if on_battery else .115):
             last_scene=now
-            # Refresh only the landscape's moving band plus the small core.
-            top=geo.y-window.get_position()[1]
-            start,end={'sunset':(.65,1),'polar':(.18,.91),'orbit':(.23,.74)}[scene_key]
-            window.queue_draw_area(0,int(height*start+top),width,math.ceil(height*(end-start))+2)
-            if scene_key=='sunset':
-                window.queue_draw_area(int(727*scale),int(height*.475+top-94*scale),
-                                       math.ceil(190*scale),math.ceil(188*scale))
-            if now-last_sky>1:
+            # Most motion is between the widgets and Dock. Refresh the edges
+            # on a slower cadence on battery, including snow and foreground petals.
+            if on_battery and now-last_sky<.5:
+                window.queue_draw_area(0,int(height*.18),width,math.ceil(height*.65))
+            else:
                 last_sky=now
-                window.queue_draw_area(0,0,width,math.ceil(height*.54))
+                window.queue_draw()
     elif active and not covered and config.get('live',True):
         # Fast local motion, slower parallax. Share the same clock so large
         # repaints replace, rather than duplicate, a pending wheel update.

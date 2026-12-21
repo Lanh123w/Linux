@@ -170,10 +170,12 @@ Trên Cinnamon X11, `bash install.sh` cài tiện ích `nova-motion@nova`. Phiê
 
 ### Hình nền động trên laptop và màn rời
 
-Nhấp chuột phải vào vùng trống trên desktop → **Đổi hình nền động…** rồi bấm vào ảnh để áp dụng cho cả hai màn hình. Dấu ✓ chỉ cảnh hiện tại. Chọn **Đóng** để giữ nguyên. Có bốn cảnh gồm Thành phố neon, Hồ cực quang, Hoàng hôn điện tử và Vành đai vũ trụ. Lựa chọn được lưu tại `~/.config/nova-os/settings.json` và tự nạp khi vào NOVA. Màn đăng nhập và màn khóa giữ hình nền riêng.
+Nhấp chuột phải vào vùng trống trên desktop → **Đổi hình nền động…** rồi bấm vào ảnh để áp dụng cho cả hai màn hình. Dấu ✓ chỉ cảnh hiện tại. Chọn **Đóng** để giữ nguyên. Có bốn cảnh gồm Thành phố neon, Hồ cực quang, Chiều hoa anh đào và Vành đai vũ trụ. Lựa chọn được lưu tại `~/.config/nova-os/settings.json` và tự nạp khi vào NOVA. Màn đăng nhập và màn khóa giữ hình nền riêng.
 
 Bấm logo NOVA → Cá nhân hóa → **Hình nền động và ánh sáng theo giờ**. Khi cài mới, tùy chọn này mặc định bật. NOVA giữ lựa chọn đã lưu khi nâng cấp.
 
 Hai màn hình dùng chung ảnh nền, lớp thành phố và bộ hẹn giờ. Bầu trời, quầng sáng hành tinh, đèn trên cầu, cánh hoa, bánh xe và mặt đường chuyển động theo các nhịp riêng. Màn phụ chỉ hiện nền và menu mép trái. Khi chạy pin, NOVA ưu tiên vùng bánh xe, giảm tần suất đọc GPU và vẽ cảnh xa. Màn bị cửa sổ toàn màn hình hoặc phóng to che sẽ tạm dừng vẽ nền. Khi khóa máy hoặc chơi game, cả hai màn dừng hiệu ứng nền.
 
 Chạy `bash install.sh --check` để so sánh các tệp đã đóng gói với mã nguồn và thử chuyển động ở cả hai chế độ nguồn. Chạy `bash install.sh` để cài.
+
+Ba cảnh Hồ cực quang, Chiều hoa anh đào và Vành đai vũ trụ dùng ảnh JPEG 3840×2160 trong `wallpapers/`, nâng từ ảnh nguồn 1672×941 bằng Lanczos. Hiệu ứng thời gian thực gồm ánh cực quang, tuyết, gợn sáng trên hồ, cánh hoa, đèn lồng, sao băng và bụi vành đai. NOVA chỉ giữ nền đang chọn, giải mã theo chiều rộng màn hình lớn nhất (tối đa 3840 px) và dùng chung giữa các màn hình. Thành phố neon giữ nguyên ảnh và hoạt cảnh xe ban đầu.

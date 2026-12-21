@@ -158,6 +158,7 @@ for name in landscapes.names:
     thumb=landscapes.thumbnail(name)
     assert thumb.get_width()==288 and thumb.get_height()==162
     if name=='city':continue
+    assert GdkPixbuf.Pixbuf.get_file_info(str(landscapes.source(name)))[1:]==(3840,2160)
     for battery in (True,False):
         def landscape_frame(t):
             image=landscapes.base(name,320)
