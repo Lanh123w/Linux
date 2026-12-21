@@ -51,7 +51,7 @@ Cài tùy chọn [Cốc Cốc cho Linux](https://coccoc.com/download/linux) trê
 - Sau 45 giây màn chính bị cửa sổ phóng to hoặc toàn màn hình che, hoặc khi khóa máy đủ lâu, NOVA dọn bộ nhớ đệm biểu tượng và yêu cầu Linux chuyển các trang ảnh nền và dãy nhà chưa dùng sang swap. Mỗi lần nghỉ chỉ thực hiện một lần, cách nhau ít nhất 10 phút và chỉ yêu cầu swap khi còn trống hơn 64 MiB. Linux quyết định lượng thực chuyển. NOVA giữ nguyên swappiness của hệ thống.
 - Một tiến trình GTK quản lý các màn hình, mỗi màn có trạng thái giao diện riêng và dùng chung dữ liệu ảnh nền. NOVA vẽ xe trực tiếp bằng Cairo, không nạp video hoặc lưu chuỗi khung hình.
 
-- Lõi N bên phải dùng hai quỹ đạo CPU và GPU. Màu chuyển khi đạt 68°C và 82°C. Hiệu năng trên Dell G15 dùng đỏ tím. Cảnh mưa, sao băng và phản chiếu giảm tần suất khi chạy pin. Trong Cá nhân hóa, bỏ chọn ánh sáng theo giờ để dừng nền động.
+- Hình nền không có logo N nổi. Logo trên thanh trên cùng vẫn mở Cá nhân hóa. Khi chạy pin, NOVA giảm tần suất vẽ cảnh xa. Trong Cá nhân hóa, bỏ chọn hình nền động để tạm dừng chuyển động.
 - VI/EN hoặc Super+Space đổi giữa UniKey và bàn phím Mỹ trong NOVA. Phiên mới mặc định tiếng Việt. Nếu IBus mất bộ gõ, NOVA áp dụng lại lựa chọn ở lần kiểm tra tiếp theo. Tùy chọn này ưu tiên hai bộ gõ trên trong phiên NOVA. Cinnamon giữ cơ chế chuyển bàn phím riêng.
 - Chuột trái trên Wi-Fi hoặc Bluetooth quét và hiển thị danh sách ngay trong bảng. Cuộn hoặc dùng mũi tên để chuyển trang. Chuột phải bật/tắt. Wi-Fi bảo mật dùng hộp mật khẩu của NOVA, gửi qua stdin đến NetworkManager. Bluetooth dùng trình xác nhận ghép đôi của hệ thống. Chọn Cài đặt nâng cao cho Wi-Fi doanh nghiệp, mạng ẩn hoặc thiết bị cần tùy chọn khác.
 - Kính mờ dùng nền thành phố đã làm mờ hoặc ảnh chụp vùng phía sau lúc mở bảng trên ứng dụng phóng to. Ảnh thu nhỏ nằm trong RAM. Dock xem trước cửa sổ X11 nếu có hình, dùng biểu tượng khi cửa sổ đã thu nhỏ. Hiệu ứng thu nhỏ dùng vị trí đích trên Dock và hoạt ảnh truyền thống của Cinnamon. Khối lập phương dùng ảnh cửa sổ có sẵn và biểu tượng dự phòng.
@@ -74,7 +74,7 @@ Cài tùy chọn [Cốc Cốc cho Linux](https://coccoc.com/download/linux) trê
 | Im lặng | Bật/tắt hiển thị thông báo Cinnamon. Lịch sử tối đa 50 mục trên mỗi màn hình trong RAM, đọc qua D-Bus Notify. Đánh dấu và xóa riêng từng màn hình. |
 | Tệp | Trình duyệt thư mục, lưới/danh sách, lọc tên trong thư mục hiện tại, xem trước ảnh và thumbnail video đã có. Mở Nemo để quản lý tệp đầy đủ. |
 | Tìm nhanh | Tìm ứng dụng, gõ “mở Chrome”, “tệp”, “quạt”, “xem RAM”, “GPU”. Đây là công cụ tìm kiếm cục bộ theo từ khóa. |
-| Cửa sổ | Chọn cửa sổ trong danh sách hoặc giữ Super+Tab hoặc Alt+Tab dùng Coverflow. Cuộn trên thanh trên, bấm số hoặc kéo ngang bằng chuột phải trên nền để đổi workspace. |
+| Cửa sổ | Giữ Super (phím Windows) và nhấn Tab để chuyển cửa sổ, thêm Shift để quay lại, thả Super để chọn. Alt+Tab dùng chung hiệu ứng Coverflow. Cuộn trên thanh trên, bấm số hoặc kéo ngang bằng chuột phải trên nền để đổi workspace. |
 | Ngày giờ và Khóa | Mở GNOME Calendar hoặc khóa bằng trình khóa bảo mật của Cinnamon. |
 
 Máy bay có hộp xác nhận trước khi tắt Wi-Fi và Bluetooth. Thanh Laptop dùng Cinnamon. NOVA thử DDC/CI trên màn rời đầu tiên. Nhãn “mềm” chỉ chế độ giảm sáng qua XRandR, tối thiểu 25%, có thể ảnh hưởng hiệu chỉnh màu. Nhạc cần trình phát MPRIS. Thời tiết lấy từ wttr.in cho TP.HCM mỗi 30 phút.
@@ -179,3 +179,7 @@ Hai màn hình dùng chung ảnh nền, lớp thành phố và bộ hẹn giờ.
 Chạy `bash install.sh --check` để so sánh các tệp đã đóng gói với mã nguồn và thử chuyển động ở cả hai chế độ nguồn. Chạy `bash install.sh` để cài.
 
 Ba cảnh Hồ cực quang, Chiều hoa anh đào và Vành đai vũ trụ dùng ảnh JPEG 3840×2160 trong `wallpapers/`, nâng từ ảnh nguồn 1672×941 bằng Lanczos. Hiệu ứng thời gian thực gồm ánh cực quang, tuyết, gợn sáng trên hồ, cánh hoa, đèn lồng, sao băng và bụi vành đai. NOVA chỉ giữ nền đang chọn, giải mã theo chiều rộng màn hình lớn nhất (tối đa 3840 px) và dùng chung giữa các màn hình. Thành phố neon giữ nguyên ảnh và hoạt cảnh xe ban đầu.
+
+### Chuyển cửa sổ bằng Super + Tab
+
+NOVA Motion dùng trực tiếp bản xem trước của Cinnamon. Cửa sổ đang chọn có viền xanh, tên ứng dụng, số thứ tự và thanh vị trí trượt. Các cửa sổ bên cạnh nghiêng và tối dần theo khoảng cách. Khi đóng bộ chuyển, các lớp trang trí cũng đóng. Chuyển về Cinnamon sẽ gỡ tùy biến của NOVA khỏi bộ chuyển. Đã kiểm tra với Cinnamon 6.6.4 trên X11.

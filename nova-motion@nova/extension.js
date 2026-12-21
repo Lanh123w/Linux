@@ -133,7 +133,112 @@ function release() {
     if (!s.timer) stop(s.actor);
 }
 
+// Decorate Cinnamon's own GPU-backed clones. No extra screenshots, key grabs
+// or polling. Each switcher owns one set of ornaments for its lifetime.
+const overrides = [];
+function wrap(proto, name, make) {
+    const original = proto[name];
+    if (typeof original !== 'function') return;
+    const own = Object.prototype.hasOwnProperty.call(proto, name);
+    const replacement = make(original);
+    proto[name] = replacement;
+    overrides.push(() => {
+        if (proto[name] !== replacement) return;
+        if (own) proto[name] = original;
+        else delete proto[name];
+    });
+}
+
+function decorate(sw) {
+    const {St} = imports.gi;
+    const monitor = sw._activeMonitor;
+    const preview = sw._previews[sw._currentIndex];
+    if (!preview || !sw._windowTitle || !sw._applicationIconBox) return;
+    const width = monitor.width, height = monitor.height;
+    const unit = Math.min(1.5, Math.max(.8, width / 1920));
+    const slot = sw._currentIndex, count = sw._windows.length;
+    if (!sw._nova) {
+        const add = (style, label=false) => {
+            const actor = label ? new St.Label() : new St.Widget();
+            actor.set_style(style);
+            sw.actor.add_actor(actor);
+            return actor;
+        };
+        const tint = add('background-color: rgba(4,8,27,0.48);');
+        tint.set_size(width,height);
+        tint.lower_bottom();
+        const outline = add('border: 2px solid #76e8ff; border-radius: 12px;');
+        const badge = add('color: #dff9ff; font-weight: bold; font-size: 14px; padding: 7px 18px; background-color: rgba(18,23,55,0.94); border: 1px solid #7169bd; border-radius: 18px;', true);
+        const rail = add('background-color: #393959; border-radius: 3px;');
+        const light = add('background-gradient-direction: horizontal; background-gradient-start: #49edff; background-gradient-end: #ba73ff; border-radius: 3px;');
+        sw._nova = {outline, badge, rail, light};
+        tint.opacity = 0;
+        tint.ease({opacity:255,duration:145,mode:Clutter.AnimationMode.EASE_OUT_QUAD});
+    }
+    const {outline,badge,rail,light} = sw._nova;
+    const w = preview.target_width+12, h = preview.target_height+12;
+    outline.set_size(w,h);
+    outline.set_position(Math.round((width-w)/2),Math.round((height-h)/2));
+    outline.opacity = 0;
+    outline.set_pivot_point(.5,.5);
+    outline.set_scale(.94,.94);
+    outline.ease({opacity:240,scale_x:1,scale_y:1,duration:185,mode:Clutter.AnimationMode.EASE_OUT_CUBIC});
+    const app = sw._tracker.get_window_app(sw._windows[slot]);
+    badge.text = (app ? app.get_name() : 'NOVA') + '    ·    ' + (slot+1) + ' / ' + count;
+    badge.set_position(Math.round((width-badge.get_width())/2),Math.round(height*.115));
+    const span = Math.round(300*unit), segment = Math.max(12,Math.round(span/count));
+    const x = Math.round((width-span)/2), y = Math.round(height*.793);
+    rail.set_position(x,y);
+    rail.set_size(span,4);
+    light.set_size(segment,4);
+    light.y = y;
+    if (!light.x) light.x = x;
+    light.ease({x:x+Math.round((span-segment)*slot/Math.max(1,count-1)),
+                duration:165,mode:Clutter.AnimationMode.EASE_OUT_CUBIC});
+    const title = sw._windowTitle;
+    title.set_style('max-width: '+Math.round(width*.62/global.ui_scale)+'px; font-size: 15px; font-weight: bold; color: #f4f7ff; padding: 12px 22px; border-radius: 16px; background-color: rgba(13,18,47,0.96); border: 1px solid #7772c9;');
+    title.x = Math.round((width+74*global.ui_scale-title.get_width())/2);
+    title.y = Math.round(height*.875-title.get_height()/2);
+    sw._applicationIconBox.x = title.x-74*global.ui_scale;
+    title.translation_y = 9;
+    title.ease({translation_y:0,duration:165,mode:Clutter.AnimationMode.EASE_OUT_CUBIC});
+}
+
+function installSwitcher() {
+    const proto = imports.ui.appSwitcher.coverflowSwitcher.CoverflowSwitcher.prototype;
+    wrap(proto,'_setCurrentWindow', original => function(...args) {
+        const result = original.apply(this,args);
+        if (Main.animations_enabled && global.settings.get_boolean('desktop-effects')) {
+            try { decorate(this); } catch (err) { global.logError(err); }
+        }
+        return result;
+    });
+    wrap(proto,'_animatePreviewToSide', original => function(actor,index,gravity,x,params) {
+        if (params && params.opacity === 255 && global.settings.get_boolean('desktop-effects')) {
+            const dist = Math.abs(index-this._currentIndex);
+            params = Object.assign({},params,{
+                opacity: dist>4 ? 0 : Math.max(75,213-dist*34),
+                rotation_angle_y:Math.sign(params.rotation_angle_y)*48,
+                duration:Math.min(185,params.duration),
+                mode:Clutter.AnimationMode.EASE_OUT_CUBIC
+            });
+        }
+        return original.call(this,actor,index,gravity,x,params);
+    });
+    wrap(proto,'_animatePreviewToMid', original => function(actor,gravity,duration,params) {
+        return original.call(this,actor,gravity,Math.min(duration,185),params);
+    });
+    wrap(proto,'_hide', original => function(...args) {
+        if (this._nova) {
+            for (const part of Object.values(this._nova)) part.hide();
+            this._nova=null;
+        }
+        return original.apply(this,args);
+    });
+}
+
 function enable() {
+    try { installSwitcher(); } catch (err) { global.logError(err); }
     listen(global.window_manager, 'map', mapped);
     listen(global.window_manager, 'minimize', fly);
     listen(global.window_manager, 'unminimize', fly);
@@ -142,6 +247,7 @@ function enable() {
 }
 
 function disable() {
+    while (overrides.length) overrides.pop()();
     for (const [object, id] of hooks.splice(0)) object.disconnect(id);
     for (const actor of Array.from(active.keys())) stop(actor);
 }

@@ -69,46 +69,6 @@ def sky(c,h,t,hour,mouse,low):
         c.set_source(g);c.set_line_width(1.4);c.move_to(x,y);c.rel_line_to(120,-40);c.stroke()
         glow(c,x,y,9,'8bdcff',.8)
 
-class Core:
-    def __init__(self):
-        self.phase=[0,pi]
-        self.last=0
-    def paint(self,c,x,y,t,d,boost,mouse):
-        elapsed=min(.2,max(0,t-self.last));self.last=t
-        temps=[int(v) for v in (d.get('temp'),d.get('gpu_temp')) if str(v).isdigit()]
-        heat=max(temps or [0])
-        colors=('ff2359','be46ff') if boost else ('ff694a','ff2381') if heat>=82 else ('ffb450','ea54ff') if heat>=68 else ('45eaff','ac62ff')
-        c.save();c.translate(x,y);c.set_line_cap(cairo.LINE_CAP_ROUND)
-        glow(c,0,0,94,'09052a',.95)
-        glow(c,0,0,78,colors[0],.22)
-        c.set_source_rgba(.02,.03,.15,.76);c.arc(0,0,46,0,2*pi);c.fill()
-        for i,col in enumerate(colors):
-            load=d.get('nums',[0,0])[i] or 0
-            self.phase[i]+=elapsed*(.48+load*.037)*(1 if not i else -1)
-            a=self.phase[i]
-            c.save();c.rotate((1 if i else -1)*(.56+.14*sin(t*.5))+mouse[0]*.13)
-            c.scale(1,.58+.05*cos(t*.7+i)+mouse[1]*.06)
-            r=68+i*5
-            for j in range(48):
-                b=a+j*pi/24
-                c.set_source_rgba(*rgb(col),.44+.48*(j%12==0));c.set_line_width(1)
-                c.arc(0,0,r+4,b,b+.045);c.stroke()
-            for width,alpha in [(12,.12),(6,.26),(2.25,1)]:
-                c.set_line_width(width);c.set_source_rgba(*rgb(col),alpha)
-                c.arc(0,0,r,a-1.3-load*.013,a);c.stroke()
-            glow(c,r*cos(a),r*sin(a),12,col,1);glow(c,r*cos(a),r*sin(a),4,'ffffff',1)
-            c.restore()
-        c.translate(4*mouse[0],4*mouse[1]+2*sin(t*1.8))
-        c.scale(.86+.13*cos(t*.85),1)
-        c.set_line_join(cairo.LINE_JOIN_ROUND)
-        for z in range(6,-1,-1):
-            c.move_to(-19,16+z);c.line_to(-12,-17+z);c.line_to(12,16+z);c.line_to(19,-17+z)
-            g=cairo.LinearGradient(-18,0,18,0)
-            for pos,col in enumerate(colors):
-                g.add_color_stop_rgb(pos,*(v*(.38 if z else 1) for v in rgb(col)))
-            c.set_source(g);c.set_line_width(5);c.stroke()
-        c.restore()
-
 def turbine(c,x,y,rpm,col,t):
     c.save();c.translate(x,y)
     c.set_source_rgba(*rgb(col),.9)

@@ -27,9 +27,13 @@ def base(key,width=None):
     Gdk.cairo_set_source_pixbuf(c,pixels,0,0);c.paint()
     return out
 
+_halo=cairo.ImageSurface(cairo.FORMAT_A8,64,64)
+aurora.glow(cairo.Context(_halo),32,32,32,'ffffff',1)
+
 def mist(c,x,y,w,h,col,a):
-    c.save();c.translate(x,y);c.scale(1,h/w)
-    aurora.glow(c,0,0,w,col,a)
+    c.save();c.translate(x-w,y-h);c.scale(w/32,h/32)
+    c.set_source_rgba(*aurora.rgb(col),a)
+    c.mask_surface(_halo,0,0)
     c.restore()
 
 def polar(c,t,low):

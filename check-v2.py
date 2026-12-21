@@ -47,12 +47,10 @@ with tempfile.TemporaryDirectory() as tmp:
     print('PASS Wi-Fi parsing and pagination')
     canvas=cairo.ImageSurface(cairo.FORMAT_RGB24,1200,675)
     c=cairo.Context(canvas)
-    core=aurora.Core()
     for t in [0,1,2,3]:
         aurora.sky(c,675,t,7+t*4,(0,0),t==3)
-        core.paint(c,822,310,t,dict(nums=[10,80],temp=45+t*15),t==3,(.2,.5))
-    assert abs(core.phase[1]-3.14159)>core.phase[0]>0
-    print('PASS sky and temperature animation')
+    assert not hasattr(aurora,'Core')
+    print('PASS animated sky without desktop emblem')
     class Workspace:
         def __init__(self,n):self.n=n
         def get_number(self):return self.n

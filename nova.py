@@ -32,7 +32,6 @@ from system_info import value
 secondary=globals().get('secondary',False) or '--wallpaper' in sys.argv
 devices=connections.Devices()
 external_display=None if secondary else effects.Brightness()
-core=aurora.Core()
 waterfront=None
 scene_cache=globals().get("scene_cache",{})
 last_scene=0
@@ -402,8 +401,6 @@ def draw(widget,ctx):
             panel()
             return
         if car_only:return
-        if x1<910 and x2>734 and y1<H*.475+88 and y2>H*.475-88:
-            core.paint(c,822,H*.475,t,d,has_gmax and d.get('profile')=='performance',mouse)
     if scene_only:return
     active=screen.get_active_workspace()
     n=active.get_number() if active else 0
