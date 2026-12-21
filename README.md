@@ -183,3 +183,9 @@ Ba cảnh Hồ cực quang, Chiều hoa anh đào và Vành đai vũ trụ dùng
 ### Chuyển cửa sổ bằng Super + Tab
 
 NOVA Motion dùng trực tiếp bản xem trước của Cinnamon. Cửa sổ đang chọn có viền xanh, tên ứng dụng, số thứ tự và thanh vị trí trượt. Các cửa sổ bên cạnh nghiêng và tối dần theo khoảng cách. Khi đóng bộ chuyển, các lớp trang trí cũng đóng. Chuyển về Cinnamon sẽ gỡ tùy biến của NOVA khỏi bộ chuyển. Đã kiểm tra với Cinnamon 6.6.4 trên X11.
+
+### Theo dõi sạc pin
+
+Thanh trên hiện trạng thái theo thông tin nguồn và pin do Linux báo. Tia sét xanh và vệt sáng chạy liên tục khi pin đang nạp. Công suất W là số đo tại pin, lấy từ cảm biến công suất hoặc từ điện áp nhân dòng điện. Nếu máy thiếu cảm biến thì NOVA chỉ hiện trạng thái. “Cắm điện · Không sạc” cho biết nguồn đã kết nối nhưng pin đang tạm ngừng nạp. “Cắm điện · Pin giảm” cho biết pin đang xả dù có nguồn ngoài. Khi rút sạc, NOVA báo dùng pin và đổi sang cảnh báo đỏ từ 20% trở xuống.
+
+NOVA dùng lần kiểm tra nguồn mỗi giây và bộ hẹn giờ thanh trên có sẵn. Khi chơi game, hiệu ứng chạy dừng lại, biểu tượng pin bên phải vẫn cho biết trạng thái.

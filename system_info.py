@@ -13,6 +13,47 @@ def value(pattern,default=''):
         except OSError: pass
     return default
 
+# Keep AC detection separate from battery status: a connected adapter can
+# supply the computer while the battery is idle or still discharging.
+class Battery:
+    def __init__(self,root=Path('/sys/class/power_supply')):
+        self.root=root
+        self.next_scan=0
+        self.cell=None
+        self.inputs=[]
+
+    def sample(self):
+        now=time.monotonic()
+        if now>=self.next_scan:
+            self.next_scan=now+15
+            supplies=sorted(self.root.glob('*'))
+            self.cell=next((p for p in supplies if value(str(p/'type'))=='Battery'
+                and value(str(p/'scope'))!='Device' and value(str(p/'present'),'1')!='0'),None)
+            self.inputs=[str(p/'online') for p in supplies if (p/'online').exists()
+                         and value(str(p/'scope'))!='Device']
+        readings=[value(path) for path in self.inputs]
+        plugged='1' in readings
+        if not self.cell:return 'ac',None,None
+        def number(name):
+            try:return int(value(str(self.cell/name)))
+            except ValueError:return None
+        percent=number('capacity')
+        status=value(str(self.cell/'status'))
+        if not plugged and '0' in readings:state='battery'
+        elif status=='Full':state='full'
+        elif status=='Charging':state='charging'
+        elif status=='Discharging':state='draining' if plugged else 'battery'
+        elif plugged:state='paused' if status=='Not charging' else 'unknown'
+        else:state='unknown'
+        watts=None
+        if state=='charging':
+            power=number('power_now')
+            if power is None:
+                voltage,current=number('voltage_now'),number('current_now')
+                if voltage and current:power=voltage*abs(current)/1e6
+            if power:watts=round(abs(power)/1e6,1)
+        return state,percent,watts
+
 data={}
 history=[collections.deque(maxlen=45) for i in range(3)]
 def monitor():
@@ -48,7 +89,6 @@ def monitor():
             profile=read('powerprofilesctl','get')
             data.update(level_sample=sampled,nums=nums,temp=temp or '—',gpu_temp=gpu[1].strip() if len(gpu)>1 and gpu[1].strip().isdigit() else '—',fans=[v for v in fans if v.isdigit()][:2],
               wifi=read('nmcli','radio','wifi')=='enabled',bt='Powered: yes' in read('bluetoothctl','show'),
-              battery=value('/sys/class/power_supply/BAT*/capacity'),
               volume=int(volume[-1]) if volume and volume[-1].isdigit() else None,
               bright=round(100*int(bright)/int(maximum)) if bright and maximum and int(maximum) else None,
               music=music,cover=load_cover(art,music),

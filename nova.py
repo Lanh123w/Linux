@@ -28,7 +28,7 @@ idx=0; offset=0; reveal=0; quick=False; light=False; query=''; hover=(-1,-1)
 screen=Wnck.Screen.get_default()
 screen.force_update()
 import aurora,connections,effects,runtime,input_mode
-from system_info import value
+from system_info import value,Battery
 secondary=globals().get('secondary',False) or '--wallpaper' in sys.argv
 devices=connections.Devices()
 external_display=None if secondary else effects.Brightness()
@@ -326,6 +326,62 @@ def settings():
 def mode():
     global light
     light=not light;save();refresh()
+battery_reader=Battery()
+charge=battery_reader.sample() if not secondary else ('ac',None,None)
+charge_since=time.monotonic()
+charge_styles={
+    'charging':('Đang sạc','43f5bb','075c51'),
+    'full':('Pin đã đầy','5af2d7','08554d'),
+    'paused':('Cắm điện · Không sạc','ffbf63','84410a'),
+    'draining':('Cắm điện · Pin giảm','ff9571','9b3925'),
+    'battery':('Đang dùng pin','9dcaff','284b92'),
+    'unknown':('Chưa rõ trạng thái','ffca83','7a4918'),
+    'ac':('Nguồn AC','9dcaff','284b92')}
+
+def charge_badge():
+    state,pct,watts=charge
+    if state=='ac' or gaming:return
+    label,bright,dark=charge_styles[state]
+    ink=dark if light else bright
+    if state=='charging' and watts is not None:label+=f'  ·  {watts:g} W'
+    if state=='battery' and pct is not None and pct<=20:
+        ink='992035' if light else 'ff8c99'
+        label='Pin yếu  ·  '+str(pct)+'%'
+    age=time.monotonic()-charge_since
+    x,y=531,5
+    box(x,y,155,25,12,'101639',.97,ink)
+    if age<3 or state=='charging':
+        # Fast confirmation on plug/unplug, then a slower flowing charge light.
+        phase=(age/1.5 if age<3 else (age-3)/3)%1
+        cx=x+11+133*phase
+        aurora.glow(c,cx,y+23,9,ink,.72*sin(pi*phase))
+        line([(cx-7,y+24),(cx+7,y+24)],ink,1.5,sin(pi*phase))
+    if state=='charging':
+        color(ink);c.move_to(550,9)
+        for px,py in [(542,18),(547,18),(545,26),(554,15),(549,15)]:c.line_to(px,py)
+        c.close_path();c.fill()
+    else:
+        txt(548,22,'✓' if state=='full' else '●' if state=='battery' else '!',12,ink,True,True)
+    txt(618,21,label,10,ink,True,True,127)
+
+def charge_icon():
+    state,pct,_=charge
+    _,bright,dark=charge_styles[state]
+    ink=dark if light else bright
+    if state=='battery' and pct is not None and pct<=20:ink='b82942' if light else 'ff8190'
+    txt(973,22,'AC' if state=='ac' else '—' if pct is None else f'{pct}%',11,ink,True,True)
+    if state=='ac':return
+    box(992,11,21,13,3,'101639',.94,ink)
+    line([(1015,15),(1015,20)],ink,2)
+    if pct:
+        color(ink,.74)
+        c.rectangle(994,13,17*min(100,max(0,pct))/100,9);c.fill()
+    if state=='charging':
+        c.move_to(1005,9);c.line_to(998,18);c.line_to(1002,18)
+        c.line_to(1000,26);c.line_to(1008,16);c.line_to(1004,16);c.close_path()
+        color('09283b');c.set_line_width(2);c.stroke_preserve()
+        color('aaffdb');c.fill()
+
 def panel_brand(ctx):
     aurora.panel_logo(ctx,0 if gaming else time.monotonic(),light,
                       0<=hover[0]<125 and 0<=hover[1]<35,violet)
@@ -344,9 +400,10 @@ def draw(widget,ctx):
         c.set_source_surface(background_surface)
         c.get_source().set_extend(cairo.EXTEND_PAD)
         c.paint();c.restore()
-    if widget is not None and widget is layers.get('top') and x2<=131 and regions_initialized:
+    if widget is not None and widget is layers.get('top') and x2<=689 and regions_initialized and (x2<=131 or x1>=529):
         box(0,0,W,35,0,'030720',.96)
-        panel_brand(c)
+        if x2<=131:panel_brand(c)
+        else:charge_badge()
         return
     # A waveform update only needs the frosted music card and its timeline.
     panel_y=max(37,min(108,H-570))
@@ -413,8 +470,8 @@ def draw(widget,ctx):
     hit(133,0,150,35,lambda:workspace((n+1)%max(1,screen.get_workspace_count())))
     for i,name in enumerate(['network-wireless' if d.get('wifi') else 'network-offline','bluetooth' if d.get('bt') else 'bluetooth-disabled','preferences-system-notifications','audio-volume-high']):
         icon(name,850+30*i,17,17)
-    txt(960,22,d.get('battery','')+'%' if d.get('battery') else 'AC',11)
-    icon('battery-full',1000,17,18)
+    charge_icon()
+    charge_badge()
     txt(1022,22,now.strftime('%d/%m/%Y   %H:%M:%S'),11)
     txt(1168,23,'⌄',18);hit(1155,0,45,35,settings);hit(810,0,345,35,settings)
     hit(898,0,25,35,notifications)
@@ -1341,9 +1398,12 @@ if '--shell' in sys.argv:
     session_bus.signal_subscribe('org.cinnamon.ScreenSaver','org.cinnamon.ScreenSaver','ActiveChanged',
         '/org/cinnamon/ScreenSaver',None,Gio.DBusSignalFlags.NONE,lambda *args:animation.lock_changed(args[5]))
 def monitor_policy():
-    global gaming,on_battery,covered
+    global gaming,on_battery,covered,charge,charge_since
     was_covered=covered
-    on_battery=value('/sys/class/power_supply/AC*/online','1')=='0' or value('/sys/class/power_supply/BAT*/status')=='Discharging'
+    reading=battery_reader.sample()
+    if reading[0]!=charge[0]:charge_since=time.monotonic()
+    charge=reading
+    on_battery=charge[0] in ('battery','draining')
     animation.battery=on_battery
     d['on_battery']=on_battery
     extra=globals().get('other_outputs',[])
@@ -1389,7 +1449,7 @@ def scenery_frame():
             last_scene=now
             # Most motion is between the widgets and Dock. Refresh the edges
             # on a slower cadence on battery, including snow and foreground petals.
-            if on_battery and now-last_sky<.5:
+            if now-last_sky<.5:
                 window.queue_draw_area(0,int(height*.18),width,math.ceil(height*.65))
             else:
                 last_sky=now
@@ -1438,15 +1498,20 @@ def scenery_frame():
                 for view in globals().get('other_outputs',[]))
     idle=not visible and (covered or not config.get('live',True))
     delay=400 if not active or (idle and not quick) else 120 if idle else 62 if on_battery else 48
-    if landscape and not idle and active:delay=120
+    if landscape and not idle and active:delay=120 if on_battery else 155
     GLib.timeout_add(delay,scenery_frame)
     return False
 if not secondary:GLib.timeout_add(42,scenery_frame)
-last_logo=0
+last_logo=last_charge_frame=0
 def orbit_frame():
-    global last_logo
+    global last_logo,last_charge_frame
     now=time.monotonic()
-    if not gaming and not animation.locked and now-last_logo>=(.115 if on_battery else .035):
+    if gaming or animation.locked:return True
+    recent=now-charge_since<3 and charge[0]!='ac'
+    if (recent or charge[0]=='charging') and now-last_charge_frame>=(.072 if recent else .115):
+        last_charge_frame=now
+        layers['top'].queue_draw_area(int(530*scale),0,math.ceil(158*scale),math.ceil(35*scale))
+    elif now-last_logo>=(.115 if on_battery else .035):
         last_logo=now
         layers['top'].queue_draw_area(0,0,math.ceil(130*scale),math.ceil(35*scale))
     return True

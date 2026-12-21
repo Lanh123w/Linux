@@ -166,3 +166,30 @@ for name in landscapes.names:
             return hashlib.sha256(image.get_data()).digest()
         assert landscape_frame(1)!=landscape_frame(1.6)
 print('PASS wallpaper thumbnails and live scenes on AC and battery')
+
+from system_info import Battery
+with tempfile.TemporaryDirectory() as folder:
+    base=Path(folder)
+    bat,ac,usb=[base/name for name in ('BAT0','AC','USB-C')]
+    for device in (bat,ac,usb):device.mkdir()
+    (bat/'type').write_text('Battery')
+    (bat/'capacity').write_text('18')
+    (bat/'voltage_now').write_text('12000000')
+    (bat/'current_now').write_text('2500000')
+    (usb/'online').write_text('0')
+    reader=Battery(base)
+    for online,status,expected in [
+        ('1','Charging','charging'),('1','Not charging','paused'),('1','Full','full'),
+        ('1','Discharging','draining'),('0','Discharging','battery'),('1','Unknown','unknown')]:
+        (ac/'online').write_text(online)
+        (bat/'status').write_text(status)
+        assert reader.sample()==(expected,18,30 if expected=='charging' else None)
+    (ac/'online').write_text('0')
+    (usb/'online').write_text('1')
+    (bat/'status').write_text('Charging')
+    (bat/'power_now').write_text('21700000')
+    assert reader.sample()==('charging',18,21.7)
+    (bat/'power_now').unlink()
+    (bat/'voltage_now').unlink()
+    assert reader.sample()==('charging',18,None)
+print('PASS AC, USB-C, battery states and power sensor fallback')
