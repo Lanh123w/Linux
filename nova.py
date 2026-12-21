@@ -233,8 +233,14 @@ def assistant():
     entry.connect('changed',update)
     entry.connect('activate',lambda *_:choose(actions[0]) if actions else None)
     update();dialog.show_all();dialog.run();dialog.destroy()
+from functools import lru_cache
+
+@lru_cache(maxsize=96)
+def rgb(hex):
+    return tuple(int(hex[i:i+2],16)/255 for i in (0,2,4))
+
 def color(hex,alpha=1):
-    c.set_source_rgba(*[int(hex[i:i+2],16)/255 for i in (0,2,4)],alpha)
+    c.set_source_rgba(*rgb(hex),alpha)
 def line(points,col=cyan,w=1,alpha=1):
     c.new_path()
     for x,y in points:c.line_to(x,y)
@@ -249,8 +255,6 @@ def box(x,y,w,h,r=12,col=None,alpha=.86,edge='5664a1'):
         alpha=max(.92,alpha) if alpha>.6 else alpha
     c.close_path();color(col or '090f2c',alpha);c.fill_preserve()
     color(edge,.55);c.set_line_width(.85);c.stroke()
-from functools import lru_cache
-
 @lru_cache(maxsize=128)
 def short_label(s,size,bold,limit,factor):
     # The caller has selected the same font and scale on the current context.
@@ -468,6 +472,22 @@ def panel_brand(ctx):
     aurora.panel_logo(ctx,0 if gaming else time.monotonic(),light,
                       0<=hover[0]<125 and 0<=hover[1]<35,violet)
 
+def crystal(x,y,w,h,r=15,opacity=.91):
+    # A single vector fill and rim, no additional blur surfaces.
+    c.new_path()
+    for i,(a,b) in enumerate(((x+w-r,y+r),(x+w-r,y+h-r),(x+r,y+h-r),(x+r,y+r))):
+        c.arc(a,b,r,(i-1)*pi/2,i*pi/2)
+    c.close_path()
+    fill=cairo.LinearGradient(x,y,x+w*.36,y+h)
+    shades=('ffffff','edf4ff','dcdfff') if light else ('233055','0c1534','171234')
+    for stop,tint in zip((0,.53,1),shades):
+        fill.add_color_stop_rgba(stop,*rgb(tint),max(.94,opacity) if light else opacity)
+    c.set_source(fill);c.fill_preserve()
+    rim=cairo.LinearGradient(x,y,x+w,y+h)
+    for stop,tint,a in ((0,cyan,.78),(.42,'8a9bcf',.26),(1,violet,.74)):
+        rim.add_color_stop_rgba(stop,*rgb(tint),a)
+    c.set_source(rim);c.set_line_width(.9);c.stroke()
+
 def draw(widget,ctx):
     global c,W,H
     global hits
@@ -561,7 +581,8 @@ def draw(widget,ctx):
     hit(953,0,66,35,show_battery)
     if not gaming and charge[0]!='ac':hit(531,0,155,35,show_battery)
     txt(401,22,'Tệp',11,muted)
-    txt(444,22,'Tìm nhanh',10,cyan)
+    box(438,6,75,23,11,'182348',.8,cyan)
+    txt(475,21,'Tìm nhanh',10,cyan,True,True)
     if gaming:txt(550,22,'⚡ GAMING',11,cyan,True)
     hit(440,0,68,35,assistant)
     if (Path(GLib.get_user_runtime_dir())/'nova-recording').exists():
@@ -584,41 +605,62 @@ def draw(widget,ctx):
     if widget is not None and widget is layers.get('wheel'):
         if reveal:wheel()
         return
-    c.save();c.translate(-67,0)
-    for w in [14,8,4]:arc(132,105,58,pi/2,3*pi/2,cyan,w,.08)
-    box(74,47,116,116,58)
-    arc(132,105,58,pi/2,pi,cyan,3);arc(132,105,58,pi,1.5*pi,violet,3)
-    txt(132,106,now.strftime('%H:%M'),27,white,False,True)
-    txt(132,125,['Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy','Chủ Nhật'][now.weekday()],11,white,False,True)
-    txt(132,140,now.strftime('%d/%m/%Y'),10,muted,False,True)
-    for x,w in [(209,140),(360,344),(714,139),(865,116)]:box(x,51,w,106)
-    box(223,77,35,35,17,'888dff',1);txt(225,110,'☁',48)
-    txt(283,100,d.get('weather','— °C'),19);txt(225,141,'•  TP. Hồ Chí Minh',11)
-    for i,(name,col) in enumerate(zip(['CPU',d.get('gpu_label','GPU'),'RAM'],[cyan,violet,cyan])):
-        x=398+i*103;v=d.get('nums',[None]*3)[i]
-        arc(x,90,18,0,2*pi,'354069',6);arc(x,90,18,-pi/2,-pi/2+(v or 0)*pi/50,col,6)
-        txt(x+27,79,name,10);txt(x+27,104,str(v)+'%' if v!=None else ('Ngủ' if i==1 and 'ngủ' in d.get('discrete','') else '—'),15)
-        h=list(history[i]);line([(x-20+j*2,144-k*.3) for j,k in enumerate(h)],col,1.3)
-    for i,path in enumerate(['/',str(Path.home())]):
-        y=75+i*45;disk=shutil.disk_usage(path)
-        used,total=(disk.used/2**30,disk.total/2**30) if i==0 else d.get('swap',(0,0))
-        icon('drive-harddisk' if not i else 'media-flash',739,y,23)
-        txt(756,y-2,['SSD • Mint','Swap'][i],10);txt(756,y+11,f'{used:.1f} / {total:.0f} GiB',10)
-        line([(728,y+22),(839,y+22)],'303958',4);line([(728,y+22),(728+111*used/max(1,total),y+22)],violet if not i else cyan,4)
-    txt(877,71,'CPU  '+str(d.get('temp','—'))+'°C',12)
-    txt(877,92,'GPU  '+str(d.get('gpu_temp','—'))+'°C',12)
-    txt(877,117,' / '.join(d.get('fans',[])) or '—',10,cyan)
-    txt(954,117,'rpm',8,muted)
-    txt(877,141,d.get('discrete','GPU'),10,violet,False,False,98)
-    c.restore()
+    if y1<167 and y2>43 and x1<917:
+        c.save();c.translate(-67,0)
+        for w in [14,8,4]:arc(132,105,58,pi/2,3*pi/2,cyan,w,.08)
+        crystal(74,47,116,116,58)
+        for j in range(12):
+            angle=j*pi/6
+            line([(132+r*cos(angle),105+r*sin(angle)) for r in (49,53)],muted,1,.65)
+        end=-pi/2+now.minute*pi/30
+        arc(132,105,58,-pi/2,end,cyan,2.5)
+        arc(132+58*cos(end),105+58*sin(end),2.2,0,2*pi,cyan,2)
+        txt(132,106,now.strftime('%H:%M'),27,white,False,True)
+        txt(132,125,['Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy','Chủ Nhật'][now.weekday()],11,white,False,True)
+        txt(132,140,now.strftime('%d/%m/%Y'),10,muted,False,True)
+        for x,w in [(209,140),(360,344),(714,139),(865,116)]:crystal(x,51,w,106)
+        arc(239,88,16,0,2*pi,'ffbb65',6,.18)
+        arc(239,88,7,0,2*pi,'ffca7a',14)
+        txt(225,110,'☁',48)
+        line([(224,120),(333,120)],muted,.8,.3)
+        txt(283,100,d.get('weather','— °C'),19);txt(225,141,'TP. Hồ Chí Minh',11,muted,True)
+        for i,(name,col) in enumerate(zip(['CPU',d.get('gpu_label','GPU'),'RAM'],[cyan,violet,"36d8ac"])):
+            x=398+i*103;v=d.get('nums',[None]*3)[i]
+            arc(x,90,18,0,2*pi,'354069',6);arc(x,90,18,-pi/2,-pi/2+(v or 0)*pi/50,col,6)
+            txt(x+27,79,name,10);txt(x+27,104,str(v)+'%' if v!=None else ('Ngủ' if i==1 and 'ngủ' in d.get('discrete','') else '—'),15)
+            if i:line([(x-26,69),(x-26,142)],muted,.65,.26)
+            points=[(x+68-j*2,144-k*.3) for j,k in enumerate(reversed(tuple(history[i])))]
+            if points:
+                c.new_path();c.move_to(points[0][0],147)
+                for point in points:c.line_to(*point)
+                c.line_to(points[-1][0],147);c.close_path()
+                color(col,.14);c.fill();line(points,col,1.3)
+                arc(*points[0],1.2,0,2*pi,col,1.5)
+        for i in range(2):
+            y=75+i*45
+            if not i:disk=shutil.disk_usage("/")
+            used,total=(disk.used/2**30,disk.total/2**30) if i==0 else d.get('swap',(0,0))
+            icon('drive-harddisk' if not i else 'media-flash',739,y,23)
+            txt(756,y-2,['SSD • Mint','Swap'][i],10);txt(756,y+11,f'{used:.1f} / {total:.0f} GiB',10)
+            line([(728,y+22),(839,y+22)],'303958',4);line([(728,y+22),(728+111*used/max(1,total),y+22)],violet if not i else cyan,4)
+        txt(877,71,'CPU  '+str(d.get('temp','—'))+'°C',12)
+        txt(877,92,'GPU  '+str(d.get('gpu_temp','—'))+'°C',12)
+        txt(877,117,' / '.join(d.get('fans',[])) or '—',10,cyan)
+        txt(954,117,'rpm',8,muted)
+        txt(877,141,d.get('discrete','GPU'),10,violet,False,False,98)
+        c.restore()
     items=dock+minimized_windows()
     spacing=dock_spacing(len(items))
     y=H-36;length=(len(items)+2)*spacing+25;left=(1200-length)/2
-    box(left,y-32,length,60,22,'101639',.88)
+    crystal(left,y-32,length,60,22)
     line([(left+20,y+28),(left+82,y+28)],cyan,2);line([(left+length-82,y+28),(left+length-20,y+28)],violet,2)
     for i,a in enumerate([None]+items+['user-trash']):
         x=600+(i-(len(items)+1)/2)*spacing
         big=abs(hover[0]-x)<spacing/2 and abs(hover[1]-y)<32
+        if big:box(x-spacing*.46,y-31,spacing*.92,54,min(14,spacing*.4),'2539a7',.52,cyan)
+        if i in (0,len(items)+1):
+            sep=x+spacing*(.5 if i==0 else -.5)
+            line([(sep,y-15),(sep,y+13)],muted,.8,.34)
         if a is None:
             for u in [-1,0,1]:
                 for v in [-1,0,1]:box(x+u*8-2,y+v*8-2,4,4,1,muted)
@@ -776,7 +818,7 @@ def panel(timeline_only=False):
     else:
         c.translate(-920,-y);c.scale(3,H/225);c.set_source_surface(frost)
     c.paint();c.restore()
-    box(0,0,270,514,17,alpha=.78,edge=violet)
+    crystal(0,0,270,514,17,.81)
     if timeline_only:
         box(14,265,242,97,col=(album_color if album and not light else None),alpha=.89)
         draw_timeline()
@@ -795,6 +837,7 @@ def panel(timeline_only=False):
         ('Kính tối' if light else 'Kính sáng',light,'☾' if light else '☀',mode),
         ('Máy bay',flight is not None,'✈',airplane)]):
         x=40+63*i;box(x-19,51,38,38,19,'145cff' if on else '242b50')
+        if on:arc(x,70,21,-pi*.88,-pi*.12,cyan,1.6)
         txt(x,77,mark,21,white,False,True);txt(x,108,name,10,white,False,True)
         if i<2:txt(x,123,'Thiết bị ›' if i==1 else 'Chọn mạng ›',9,muted,False,True)
         hit(920+x-30,y+44,60,76,fn)
@@ -1583,7 +1626,7 @@ def scenery_frame():
                 for view in globals().get('other_outputs',[]))
     idle=not visible and (covered or not config.get('live',True))
     delay=400 if not active or (idle and not quick) else 120 if idle else 62 if on_battery else 48
-    if landscape and not idle and active:delay=120 if on_battery else 155
+    if landscape and not idle and active:delay=280 if on_battery else 190
     GLib.timeout_add(delay,scenery_frame)
     return False
 if not secondary:GLib.timeout_add(42,scenery_frame)
@@ -1600,7 +1643,7 @@ def orbit_frame():
         last_logo=now
         layers['top'].queue_draw_area(0,0,math.ceil(130*scale),math.ceil(35*scale))
     return True
-if not secondary:GLib.timeout_add(40,orbit_frame)
+if not secondary:GLib.timeout_add(60,orbit_frame)
 def wave_frame():
     if d.get('playing') and not gaming and not animation.locked and (quick or not covered):
         if not quick:
