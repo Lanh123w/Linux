@@ -1,0 +1,14 @@
+CREATE TABLE IF NOT EXISTS policy(id INTEGER PRIMARY KEY CHECK(id=1), halted INTEGER NOT NULL);
+INSERT OR IGNORE INTO policy VALUES(1,0);
+CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, samples INTEGER NOT NULL CHECK(samples BETWEEN 1 AND 60), done INTEGER DEFAULT 0, state TEXT NOT NULL, result TEXT);
+CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY, ts INTEGER DEFAULT(unixepoch()), task INTEGER, event TEXT NOT NULL);
+CREATE TRIGGER IF NOT EXISTS started AFTER INSERT ON tasks BEGIN
+ INSERT INTO audit(task,event) VALUES(new.id,new.state);
+END;
+CREATE TRIGGER IF NOT EXISTS changed AFTER UPDATE OF state ON tasks WHEN old.state<>new.state BEGIN
+ INSERT INTO audit(task,event) VALUES(new.id,new.state);
+END;
+CREATE TRIGGER IF NOT EXISTS control AFTER UPDATE ON policy BEGIN
+ INSERT INTO audit(event) VALUES(CASE WHEN new.halted THEN 'stop' ELSE 'resume' END);
+END;
+UPDATE tasks SET state='queued' WHERE state='running';
