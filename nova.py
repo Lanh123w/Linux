@@ -338,6 +338,82 @@ charge_styles={
     'unknown':('Chưa rõ trạng thái','ffca83','7a4918'),
     'ac':('Nguồn AC','9dcaff','284b92')}
 
+battery_dialog=None
+def duration(minutes):
+    if minutes is None:return 'Đang ước tính'
+    hours,mins=divmod(minutes,60)
+    return f'{hours} giờ {mins:02d} phút' if hours else f'{mins} phút'
+
+def battery_details():
+    reader=battery_reader
+    state,pct,_=charge
+    def capacity(v):
+        if v is None:return '—'
+        return f'{v:g} {reader.unit}'
+    estimate='—'
+    if state in ('charging','draining','battery'):
+        estimate=duration(reader.minutes)
+    elif state=='full':estimate='Đã đầy'
+    return [
+        ('Trạng thái',charge_styles[state][0]+(f'  ·  {pct}%' if pct is not None else '')),
+        ('Dự kiến sạc đầy' if state=='charging' else 'Thời gian còn lại',estimate),
+        ('Công suất tại pin',f'{reader.watts:g} W' if reader.watts is not None else '—'),
+        ('Sức khỏe pin',f'{100-reader.wear:.1f}%' if reader.wear is not None else '—'),
+        ('Độ chai pin',f'{reader.wear:.1f}%' if reader.wear is not None else '—'),
+        ('Dung lượng sạc đầy',capacity(reader.full)),
+        ('Dung lượng thiết kế',capacity(reader.design)),
+        ('Chu kỳ sạc',str(reader.cycles) if reader.cycles is not None else '—')]
+
+def show_battery():
+    global battery_dialog,quick
+    if battery_dialog:
+        battery_dialog.present()
+        return
+    quick=False
+    layers['quick'].hide()
+    dialog=battery_dialog=Gtk.Dialog(title='NOVA • Pin và nguồn',transient_for=window,modal=True)
+    dialog.add_button('Đóng',Gtk.ResponseType.CLOSE)
+    dialog.set_name('novaBattery')
+    style=Gtk.CssProvider()
+    style.load_from_data(b'''
+    #novaBattery {background:linear-gradient(125deg,#091128,#20183f);color:#eef4ff;}
+    #novaBattery label {color:#e4efff;}
+    #novaBattery button {background:#283563;border:1px solid #736ad2;border-radius:10px;padding:7px 18px;}
+    #novaBattery button:hover {background:#4c4a9f;}
+    ''')
+    Gtk.StyleContext.add_provider_for_screen(dialog.get_screen(),style,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    dialog.set_resizable(False)
+    dialog.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
+    grid=Gtk.Grid(row_spacing=14,column_spacing=38,margin=24)
+    dialog.get_content_area().add(grid)
+    title=Gtk.Label(xalign=0)
+    title.set_markup('<span size="large" weight="bold" foreground="#799aff">PIN VÀ NGUỒN</span>')
+    grid.attach(title,0,0,2,1)
+    cells=[]
+    for i in range(8):
+        left,right=Gtk.Label(xalign=0),Gtk.Label(xalign=1)
+        cells.append((left,right))
+        grid.attach(left,0,i+1,1,1);grid.attach(right,1,i+1,1,1)
+    hint=Gtk.Label(label='Thời gian ước tính thay đổi theo tốc độ sạc và mức sử dụng.',xalign=0)
+    hint.get_style_context().add_class('dim-label')
+    grid.attach(hint,0,9,2,1)
+    def update():
+        for i,((left,right),(name,val)) in enumerate(zip(cells,battery_details())):
+            left.set_text(name)
+            if i in (1,3,4):
+                ink='#ff906b' if i==4 else '#54e4c1'
+                right.set_markup(f'<span weight="bold" foreground="{ink}">{val}</span>')
+            else:right.set_text(val)
+    dialog.update_battery=update
+    update()
+    dialog.show_all()
+    try:dialog.run()
+    finally:
+        battery_dialog=None
+        dialog.update_battery=None
+        Gtk.StyleContext.remove_provider_for_screen(dialog.get_screen(),style)
+        dialog.destroy()
+
 def charge_badge():
     state,pct,watts=charge
     if state=='ac' or gaming:return
@@ -347,6 +423,12 @@ def charge_badge():
     if state=='battery' and pct is not None and pct<=20:
         ink='992035' if light else 'ff8c99'
         label='Pin yếu  ·  '+str(pct)+'%'
+    mins=battery_reader.minutes
+    if mins is not None:
+        eta=f'{mins//60}h{mins%60:02d}' if mins>=60 else f'{mins} phút'
+        if state=='charging':label=f'Đầy sau ~{eta}'+(f' · {watts:.0f}W' if watts else '')
+        elif state=='battery':label=('Pin yếu · ' if pct is not None and pct<=20 else '')+f'Còn ~{eta}'
+        elif state=='draining':label=f'Pin giảm · ~{eta}'
     age=time.monotonic()-charge_since
     x,y=531,5
     box(x,y,155,25,12,'101639',.97,ink)
@@ -362,7 +444,7 @@ def charge_badge():
         c.close_path();c.fill()
     else:
         txt(548,22,'✓' if state=='full' else '●' if state=='battery' else '!',12,ink,True,True)
-    txt(618,21,label,10,ink,True,True,127)
+    txt(618,21,label,9 if len(label)>19 else 10,ink,True,True,127)
 
 def charge_icon():
     state,pct,_=charge
@@ -476,6 +558,8 @@ def draw(widget,ctx):
     txt(1168,23,'⌄',18);hit(1155,0,45,35,settings);hit(810,0,345,35,settings)
     hit(898,0,25,35,notifications)
     hit(1012,0,140,35,lambda:external('gnome-calendar'))
+    hit(953,0,66,35,show_battery)
+    if not gaming and charge[0]!='ac':hit(531,0,155,35,show_battery)
     txt(401,22,'Tệp',11,muted)
     txt(444,22,'Tìm nhanh',10,cyan)
     if gaming:txt(550,22,'⚡ GAMING',11,cyan,True)
@@ -1403,6 +1487,7 @@ def monitor_policy():
     reading=battery_reader.sample()
     if reading[0]!=charge[0]:charge_since=time.monotonic()
     charge=reading
+    if battery_dialog:battery_dialog.update_battery()
     on_battery=charge[0] in ('battery','draining')
     animation.battery=on_battery
     d['on_battery']=on_battery

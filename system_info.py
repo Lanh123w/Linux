@@ -21,6 +21,9 @@ class Battery:
         self.next_scan=0
         self.cell=None
         self.inputs=[]
+        self.previous=self.rate_unit=None
+        self.rates=collections.deque(maxlen=20)
+        self.watts=self.wear=self.full=self.design=self.minutes=self.cycles=None
 
     def sample(self):
         now=time.monotonic()
@@ -33,26 +36,65 @@ class Battery:
                          and value(str(p/'scope'))!='Device']
         readings=[value(path) for path in self.inputs]
         plugged='1' in readings
-        if not self.cell:return 'ac',None,None
+        if not self.cell:
+            self.watts=self.wear=self.full=self.design=self.minutes=self.cycles=None
+            self.previous=None
+            return 'ac',None,None
+        # Read the kernel's single snapshot instead of spawning upower or
+        # opening a separate file for each field every second.
+        try:
+            fields=dict(line[13:].split('=',1) for line in (self.cell/'uevent').read_text().splitlines()
+                        if line.startswith('POWER_SUPPLY_') and '=' in line)
+        except OSError:fields={}
+        def field(name):
+            if fields:return fields.get(name.upper(),'')
+            return value(str(self.cell/name))
         def number(name):
-            try:return int(value(str(self.cell/name)))
+            try:return int(field(name))
             except ValueError:return None
         percent=number('capacity')
-        status=value(str(self.cell/'status'))
+        status=field('status')
         if not plugged and '0' in readings:state='battery'
         elif status=='Full':state='full'
         elif status=='Charging':state='charging'
         elif status=='Discharging':state='draining' if plugged else 'battery'
         elif plugged:state='paused' if status=='Not charging' else 'unknown'
         else:state='unknown'
-        watts=None
-        if state=='charging':
-            power=number('power_now')
-            if power is None:
-                voltage,current=number('voltage_now'),number('current_now')
-                if voltage and current:power=voltage*abs(current)/1e6
-            if power:watts=round(abs(power)/1e6,1)
-        return state,percent,watts
+        voltage=number('voltage_now')
+        current=abs(number('current_now') or 0)
+        power=abs(number('power_now') or 0)
+        if not power and voltage:power=voltage*current/1e6
+        if not current and voltage:current=power*1e6/voltage
+        self.watts=round(power/1e6,1) if power else None
+        self.cycles=number('cycle_count')
+        self.wear=self.full=self.design=self.minutes=None
+        charging=state=='charging'
+        if state!=self.previous:
+            self.previous=state
+            self.rates.clear()
+        for unit,rate,scale,label in [('energy',power,1e6,'Wh'),('charge',current,1000,'mAh')]:
+            full=number(unit+'_full')
+            design=number(unit+'_full_design')
+            remaining=number(unit+'_now')
+            if not full or full<0:continue
+            if self.full is None or (self.wear is None and design and design>0):
+                self.full=full/scale
+                self.unit=label
+                if design and design>0:
+                    self.design=design/scale
+                    self.wear=max(0,100*(1-full/design))
+            if self.minutes is not None or state not in ('charging','battery','draining'):continue
+            if not rate or remaining is None or remaining<0:continue
+            if self.rate_unit!=unit:
+                self.rates.clear()
+                self.rate_unit=unit
+            self.rates.append(rate)
+            amount=full-remaining if charging else remaining
+            if amount>0:self.minutes=max(1,round(60*amount*len(self.rates)/sum(self.rates)))
+        if state in ('charging','battery','draining'):
+            seconds=number('time_to_full_now' if charging else 'time_to_empty_now')
+            if seconds and 0<seconds<604800:self.minutes=max(1,round(seconds/60))
+        return state,percent,self.watts if charging else None
 
 data={}
 history=[collections.deque(maxlen=45) for i in range(3)]

@@ -193,3 +193,29 @@ with tempfile.TemporaryDirectory() as folder:
     (bat/'voltage_now').unlink()
     assert reader.sample()==('charging',18,None)
 print('PASS AC, USB-C, battery states and power sensor fallback')
+
+with tempfile.TemporaryDirectory() as folder:
+    root=Path(folder)
+    cell=root/'BAT0'
+    cell.mkdir()
+    (cell/'type').write_text('Battery')
+    reader=Battery(root)
+    def simulate(**fields):
+        (cell/'uevent').write_text('\n'.join('POWER_SUPPLY_'+k+'='+str(v) for k,v in fields.items()))
+        reader.sample()
+    levels=dict(CHARGE_FULL=3000000,CHARGE_FULL_DESIGN=5000000,CHARGE_NOW=1000000,CYCLE_COUNT=35)
+    simulate(STATUS='Charging',CURRENT_NOW=2000000,**levels)
+    assert reader.minutes==60 and reader.cycles==35 and reader.wear==40
+    simulate(STATUS='Discharging',CURRENT_NOW=-500000,**levels)
+    assert reader.minutes==120 and len(reader.rates)==1
+    simulate(STATUS='Discharging',CURRENT_NOW=-1500000,**levels)
+    assert reader.minutes==60
+    simulate(STATUS='Full',**levels)
+    assert reader.minutes is None
+    simulate(STATUS='Charging',ENERGY_FULL=60000000,ENERGY_NOW=30000000,POWER_NOW=20000000)
+    assert reader.minutes==90 and reader.wear is None and reader.unit=='Wh'
+    simulate(STATUS='Discharging',TIME_TO_EMPTY_NOW=5400)
+    assert reader.minutes==90
+    simulate(STATUS='Discharging',CURRENT_NOW=0,**levels)
+    assert reader.minutes is None
+print('PASS charge/discharge estimates, smoothing, battery wear and missing data')

@@ -189,3 +189,7 @@ NOVA Motion dùng trực tiếp bản xem trước của Cinnamon. Cửa sổ đ
 Thanh trên hiện trạng thái theo thông tin nguồn và pin do Linux báo. Tia sét xanh và vệt sáng chạy liên tục khi pin đang nạp. Công suất W là số đo tại pin, lấy từ cảm biến công suất hoặc từ điện áp nhân dòng điện. Nếu máy thiếu cảm biến thì NOVA chỉ hiện trạng thái. “Cắm điện · Không sạc” cho biết nguồn đã kết nối nhưng pin đang tạm ngừng nạp. “Cắm điện · Pin giảm” cho biết pin đang xả dù có nguồn ngoài. Khi rút sạc, NOVA báo dùng pin và đổi sang cảnh báo đỏ từ 20% trở xuống.
 
 NOVA dùng lần kiểm tra nguồn mỗi giây và bộ hẹn giờ thanh trên có sẵn. Khi chơi game, hiệu ứng chạy dừng lại, biểu tượng pin bên phải vẫn cho biết trạng thái.
+
+Bấm biểu tượng pin, phần trăm pin hoặc ô trạng thái giữa thanh trên để mở **Pin và nguồn**. NOVA hiện ước tính thời gian đến khi đầy hoặc thời gian còn dùng được. Nếu pin không báo thời gian trực tiếp, NOVA lấy lượng còn thiếu hoặc còn lại chia cho tốc độ sạc hoặc xả trung bình của tối đa 20 mẫu gần nhất. Khi đổi trạng thái, NOVA bỏ mẫu cũ. Thời gian có thể thay đổi khi máy tăng tải hoặc sạc chậm dần gần đầy.
+
+Độ chai ước tính bằng 100% trừ tỷ lệ dung lượng sạc đầy hiện tại trên dung lượng thiết kế. Bảng cũng hiển thị sức khỏe pin và số chu kỳ nếu phần cứng cung cấp. Dấu gạch ngang cho biết không có số liệu. Không cần cài thêm dịch vụ.
