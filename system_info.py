@@ -17,6 +17,8 @@ data={}
 history=[collections.deque(maxlen=45) for i in range(3)]
 def monitor():
     old=idle=0
+    next_gpu=0
+    gpu=['']
     while True:
         try:
             ticks=list(map(int,value('/proc/stat').splitlines()[0].split()[1:9]))
@@ -26,7 +28,12 @@ def monitor():
             mem={l.split()[0]:int(l.split()[1]) for l in value('/proc/meminfo').splitlines()}
             data['swap']=((mem['SwapTotal:']-mem['SwapFree:'])/1048576,mem['SwapTotal:']/1048576)
             ram=round(100*(1-mem['MemAvailable:']/mem['MemTotal:']))
-            gpu=rtx_reading()
+            if data.get('discrete','').endswith('ngủ'):
+                gpu=['']
+                next_gpu=0
+            elif time.monotonic()>=next_gpu:
+                gpu=rtx_reading()
+                next_gpu=time.monotonic()+(5 if data.get('on_battery') or data.get('hidden') else 2)
             temp=next((int(value(str(f.with_name('temp')),'0'))//1000 for f in Path('/sys/class/thermal').glob('thermal_zone*/type') if value(str(f))=='x86_pkg_temp'),0)
             usage=int(gpu[0]) if gpu[0].isdigit() else data.get('busy')
             data['gpu_label']='RTX' if usage is not None else 'RTX'
@@ -144,7 +151,7 @@ def load_cover(uri,track):
             raw=subprocess.check_output(['curl','-q','-fsSL','--proto','=https','--max-time','3','--max-filesize','8388608','--',uri],timeout=4,stderr=subprocess.DEVNULL)
         loader=GdkPixbuf.PixbufLoader.new()
         def resize(loader,w,h):
-            ratio=min(1,512/max(1,w,h))
+            ratio=min(1,256/max(1,w,h))
             loader.set_size(max(1,round(w*ratio)),max(1,round(h*ratio)))
         loader.connect('size-prepared',resize)
         loader.write(raw)
@@ -162,7 +169,7 @@ def waveform():
     while True:
         proc=None
         try:
-            if data.get('playing') and not data.get('gaming'):
+            if data.get('playing') and not data.get('gaming') and not data.get('hidden'):
                 sink=read('pactl','get-default-sink')
                 if not sink:continue
                 args=['parec','--raw','--format=s16le','--rate=16000','--channels=1','--latency-msec=45','--device='+sink+'.monitor','--client-name=NOVA Visualizer']
@@ -173,7 +180,7 @@ def waveform():
                 proc=subprocess.Popen(args,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0)
                 check=time.monotonic()+3
                 stream=b''
-                while data.get('playing') and not data.get('gaming') and proc.poll() is None:
+                while data.get('playing') and not data.get('gaming') and not data.get('hidden') and proc.poll() is None:
                     if time.monotonic()>check:
                         if read('pactl','get-default-sink')!=sink:break
                         check=time.monotonic()+3

@@ -1,6 +1,6 @@
 # NOVA OS 2 • Cyberpunk
 
-NOVA dùng phiên Cinnamon X11 và Muffin của Mint 22.3. Chỉ màn hình chính NOVA hiện thanh trên, widget, Dock và Quick Settings. Màn phụ hiển thị hình nền tĩnh và mở menu vòng cung khi rê chuột sát mép trái. Màu neon, giao diện kính, tốc độ và thứ tự dock được lưu chung. Các cửa sổ ứng dụng tiếp tục hoạt động theo bố cục màn hình mở rộng của Linux.
+NOVA dùng phiên Cinnamon X11 và Muffin của Mint 22.3. Chỉ màn hình chính NOVA hiện thanh trên, widget, Dock và Quick Settings. Màn phụ hiển thị hình nền động và mở menu vòng cung khi rê chuột sát mép trái. Màu neon, giao diện kính, tốc độ và thứ tự dock được lưu chung. Các cửa sổ ứng dụng tiếp tục hoạt động theo bố cục màn hình mở rộng của Linux.
 
 ![Giao diện NOVA OS](preview.png)
 
@@ -167,3 +167,11 @@ Trên Cinnamon X11, `bash install.sh` cài tiện ích `nova-motion@nova`. Phiê
 - Thu nhỏ theo đường cong đến icon Dock. Khi kéo thanh tiêu đề, cửa sổ dịch nhẹ theo quán tính và trở về đúng vị trí thả. Kéo sát cạnh hoặc góc rồi thả trong khung gợi ý của Cinnamon để chia màn hình. Một số ứng dụng có kích thước tối thiểu quá lớn để chia đôi.
 - Chuyển workspace bằng bộ chọn trên desktop hoặc phím tắt Cinnamon. Khối lập phương dùng tối đa hai ảnh cửa sổ trên mỗi mặt và giới hạn số điểm ảnh đọc. Màn phụ và chế độ pin dùng biểu tượng thay ảnh cửa sổ. Nếu bật tùy chọn chỉ chuyển workspace trên màn chính, màn phụ giữ nguyên.
 - Gaming Mode tạm dừng hiệu ứng và khôi phục thiết lập khi thoát game. Khi không có thao tác, tiện ích không chạy vòng vẽ hay hẹn giờ riêng.
+
+### Hình nền động trên laptop và màn rời
+
+Bấm logo NOVA → Cá nhân hóa → **Hình nền động và ánh sáng theo giờ**. Khi cài mới, tùy chọn này mặc định bật. NOVA giữ lựa chọn đã lưu khi nâng cấp.
+
+Hai màn hình dùng chung ảnh nền, lớp thành phố và bộ hẹn giờ. Bầu trời, quầng sáng hành tinh, đèn trên cầu, cánh hoa, bánh xe và mặt đường chuyển động theo các nhịp riêng. Màn phụ chỉ hiện nền và menu mép trái. Khi chạy pin, NOVA ưu tiên vùng bánh xe, giảm tần suất đọc GPU và vẽ cảnh xa. Màn bị cửa sổ toàn màn hình hoặc phóng to che sẽ tạm dừng vẽ nền. Khi khóa máy hoặc chơi game, cả hai màn dừng hiệu ứng nền.
+
+Chạy `bash install.sh --check` để so sánh các tệp đã đóng gói với mã nguồn và thử chuyển động ở cả hai chế độ nguồn. Chạy `bash install.sh` để cài.

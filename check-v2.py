@@ -143,3 +143,12 @@ if runtime.swap_available():
     print('Pageout accepted:',advised,next(x.strip() for x in Path('/proc/self/status').read_text().splitlines() if x.startswith('VmSwap:')))
 assert digest()==before
 print('PASS idle delay, cooldown, swap fallback and lossless pixels')
+
+def light_bands(t,low):
+    s=cairo.ImageSurface(cairo.FORMAT_ARGB32,1200,675)
+    aurora.atmosphere(cairo.Context(s),675,t,low)
+    return [hashlib.sha256(s.get_data()[start*s.get_stride():end*s.get_stride()]).digest()
+            for start,end in ((0,150),(160,320),(345,510),(532,675))]
+for low in (False,True):
+    assert all(a!=b for a,b in zip(light_bands(3,low),light_bands(3.6,low)))
+print('PASS animated sky, moon, bridge and road in both power modes')

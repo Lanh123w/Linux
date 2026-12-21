@@ -48,10 +48,13 @@ Gst.init(None)
 for name in ('ximagesrc','vp8enc','webmmux'):
     if not Gst.ElementFactory.find(name):raise SystemExit('Thiếu GStreamer '+name)
 PY
+for file in nova.py aurora.py system_info.py city.png; do test -s "$file"; done
 desktop-file-validate login/*.desktop
 for f in start.sh install-login.sh install-visuals.sh login/nova-login;do bash -n "$f";done
 if [[ ${1:-} == --check ]];then
     bash install-visuals.sh --stage "$tmp"
+    for file in nova.py aurora.py system_info.py city.png; do cmp "$file" "$tmp/usr/local/share/nova/$file"; done
+    /usr/bin/python3 -B check-v2.py
     test -x "$tmp/usr/local/share/nova/start.sh"
     test -s "$tmp/usr/share/cinnamon/extensions/nova-motion@nova/extension.js"
     test -s "$tmp/usr/share/cinnamon/extensions/nova-motion@nova/metadata.json"

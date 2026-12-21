@@ -28,6 +28,7 @@ devices=connections.Devices()
 external_display=None if secondary else effects.Brightness()
 core=aurora.Core()
 waterfront=None
+scene_cache=globals().get("scene_cache",{})
 last_scene=0
 popup_frost=None
 frost=None if secondary else aurora.glass(background_surface)
@@ -83,7 +84,7 @@ def preferences():
     choice.set_active(config.get('palette',0))
     speed=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,50,180,10)
     speed.set_value(config.get('speed',100))
-    live=Gtk.CheckButton(label='Ánh sáng thay đổi theo giờ')
+    live=Gtk.CheckButton(label='Hình nền động và ánh sáng theo giờ')
     live.set_active(config.get('live',True))
     for item in [Gtk.Label(label='Màu neon'),choice,Gtk.Label(label='Tốc độ launcher (%)'),speed,live]:content.add(item)
     options={}
@@ -246,12 +247,23 @@ def box(x,y,w,h,r=12,col=None,alpha=.86,edge='5664a1'):
         alpha=max(.92,alpha) if alpha>.6 else alpha
     c.close_path();color(col or '090f2c',alpha);c.fill_preserve()
     color(edge,.55);c.set_line_width(.85);c.stroke()
+from functools import lru_cache
+
+@lru_cache(maxsize=128)
+def short_label(s,size,bold,limit,factor):
+    # The caller has selected the same font and scale on the current context.
+    if c.text_extents(s).width<=limit:return s
+    lo,hi=0,len(s)
+    while lo+1<hi:
+        mid=(lo+hi)//2
+        if c.text_extents(s[:mid]+'…').width<=limit:lo=mid
+        else:hi=mid
+    return s[:lo]+'…'
+
 def txt(x,y,s,size=12,col=white,bold=False,center=False,limit=999):
     c.select_font_face('DejaVu Sans',0,int(bold));c.set_font_size(size)
     s=str(s)
-    if c.text_extents(s).width>limit:
-        while s and c.text_extents(s+'…').width>limit:s=s[:-1]
-        s+='…'
+    if limit<999 or len(s)>48:s=short_label(s[:512],size,bold,limit,scale)
     if light:
         col={white:'101d3b',muted:'455879',cyan:'005693',violet:'6227ac','78deff':'04589b','c5a6ff':'58239a','ff899f':'ab143a','ffc34d':'ad5600'}.get(col,col)
     color(col);c.move_to(x-c.text_extents(s).x_advance/2 if center else x,y);c.show_text(s)
@@ -260,7 +272,7 @@ def arc(x,y,r,start,end,col,w=2,alpha=1):
 def icon(app,x,y,size):
     key=(str(app) if isinstance(app,str) else app.get_id(),size)
     if key not in icons:
-        if len(icons)>=80:icons.pop(next(iter(icons)))
+        if len(icons)>=48:icons.pop(next(iter(icons)))
         theme=Gtk.IconTheme.get_default()
         try:
             info=theme.lookup_icon(app,size,Gtk.IconLookupFlags.FORCE_SIZE) if isinstance(app,str) else theme.lookup_by_gicon(app.get_icon(),size,Gtk.IconLookupFlags.FORCE_SIZE)
@@ -334,13 +346,25 @@ def draw(widget,ctx):
         box(0,0,W,35,0,'030720',.96)
         panel_brand(c)
         return
+    # A waveform update only needs the frosted music card and its timeline.
+    panel_y=max(37,min(108,H-570))
+    if (not secondary and regions_initialized and x1>=934 and x2<=1176
+            and y1>=panel_y+325 and y2<=panel_y+362 and thumb is None
+            and (widget is globals().get('window') or
+                 (widget is layers.get('quick') and not inbox.visible and not devices.kind))):
+        panel(timeline_only=True)
+        return
     # Wheel-only repaints must preserve the desktop hit map.
     scene_only=(not secondary and regions_initialized and widget is globals().get('window')
                 and x1>=0 and x2<920 and y1>160 and y2<H-70 and thumb is None)
     car_only=(not secondary and regions_initialized and widget is globals().get('window')
               and x1>535 and x2<920 and y1>H*.68 and y2<H-70)
-    if not (car_only or scene_only):hits.clear()
-    if secondary:
+    # Small media repaints must not rebuild every dock icon or replace hit targets.
+    media_only=(not secondary and regions_initialized and widget is globals().get('window')
+                and x1>=930 and y1>max(37,min(108,H-570))+260
+                and y2<max(37,min(108,H-570))+365 and thumb is None)
+    if not (car_only or scene_only or media_only):hits.clear()
+    if secondary and widget in layers.values():
         if widget is layers.get('wheel') and reveal:wheel()
         return
     now=datetime.datetime.now()
@@ -350,7 +374,9 @@ def draw(widget,ctx):
         mouse=(max(-1,min(1,hover[0]/600-1)),max(-1,min(1,hover[1]/H*2-1))) if live else (0,0)
         if live:
             global waterfront
-            if waterfront is None:waterfront=aurora.Waterfront(background_surface)
+            if waterfront is None:
+                if not scene_cache:scene_cache['city']=aurora.Waterfront(background_surface)
+                waterfront=scene_cache['city']
             # Keep partial wheel and audio repaints aligned with the last city frame.
             scene_time=last_scene or t
             if y2>H*.233 and y1<H*.67 and x2>363:
@@ -360,9 +386,16 @@ def draw(widget,ctx):
             if y2>H*.43 and y1<H*.824 and x2>240:
                 waterfront.paint(c,H,scene_time,on_battery)
             aurora.sky(c,H,scene_time,now.hour+now.minute/60,mouse,on_battery)
+            if not car_only:
+                aurora.atmosphere(c,H,scene_time,on_battery)
             if x1<560 and y2>H*.25:aurora.blossoms(c,H,scene_time,on_battery)
             if x2>545 and x1<938 and y2>H*.69 and y1<H*.90:
                 aurora.drive(c,H,t,on_battery)
+        if secondary:return
+        if media_only:
+            hits=[]
+            panel()
+            return
         if car_only:return
         if x1<910 and x2>734 and y1<H*.475+88 and y2>H*.475-88:
             core.paint(c,822,H*.475,t,d,has_gmax and d.get('profile')=='performance',mouse)
@@ -589,7 +622,8 @@ def fan_control(request):
         GLib.idle_add(refresh_once)
     threading.Thread(target=worker,daemon=True).start()
 
-def panel():
+def panel(timeline_only=False):
+    global album,album_color
     c.save();y=max(37,min(108,H-570));c.translate(920,y)
     c.save()
     for i,(px,py) in enumerate([(253,17),(253,497),(17,497),(17,17)]):c.arc(px,py,17,(i-1)*pi/2,i*pi/2)
@@ -600,6 +634,11 @@ def panel():
         c.translate(-920,-y);c.scale(3,H/225);c.set_source_surface(frost)
     c.paint();c.restore()
     box(0,0,270,514,17,alpha=.78,edge=violet)
+    if timeline_only:
+        box(14,265,242,97,col=(album_color if album and not light else None),alpha=.89)
+        draw_timeline()
+        c.restore()
+        return
     shine=135+106*sin(time.monotonic()*.8) if not gaming else 135
     line([(shine-12,1),(shine+12,1)],cyan,1.6,.94)
     line([(258-shine,513),(282-shine,513)],violet,1.6,.88)
@@ -637,7 +676,6 @@ def panel():
         hit(968,y+b-15,172,30,key)
     for i,(name,fn) in enumerate([('Thông báo'+(' · '+str(inbox.unread) if inbox.unread else ''),notifications),('Pin tiết kiệm' if not d.get('save') else '✓ Tiết kiệm',lambda:fan_control('balanced' if d.get('save') else 'power-saver'))]):
         box(14+124*i,216,117,39,10,'20274c');txt(72+124*i,240,name,12,white,False,True);hit(934+124*i,y+216,117,39,fn)
-    global album,album_color
     if d.get('cover') is not album:
         album=d.get('cover');album_color=aurora.tint(album)
     box(14,265,242,97,col=(album_color if album and not light else None),alpha=.89)
@@ -770,7 +808,8 @@ def slider_level(key,actual):
 
 def redraw_levels():
     y=max(37,min(108,H-570))
-    window.queue_draw_area(int(926*scale),int((y+128)*scale+geo.y-window.get_position()[1]),
+    if not quick:
+        window.queue_draw_area(int(926*scale),int((y+128)*scale+geo.y-window.get_position()[1]),
                            math.ceil(260*scale),math.ceil(84*scale))
     if quick:layers['quick'].queue_draw_area(0,int(128*scale),math.ceil(272*scale),math.ceil(85*scale))
 
@@ -830,8 +869,9 @@ def motion(w,e):
 def repaint_bar():
     if gaming or animation.locked or (covered and not quick):return True
     if scrub or d.get('timeline',('',0,0,0,0))[4]:
-        window.queue_draw_area(round(936*scale),round((max(37,min(108,H-570))+290)*scale),round(238*scale),round(37*scale))
-        if quick:layers['quick'].queue_draw_area(int(18*scale),int(325*scale),int(238*scale),int(36*scale))
+        if not quick:
+            window.queue_draw_area(round(936*scale),round((max(37,min(108,H-570))+326)*scale+geo.y-window.get_position()[1]),round(238*scale),round(35*scale))
+        if quick:layers['quick'].queue_draw_area(int(18*scale),int(327*scale),int(238*scale),int(35*scale))
     return True
 def commit_seek(target):
     try:player(seek=target)
@@ -1092,7 +1132,7 @@ def tick():
         thumb_name=candidate;thumb_since=time.monotonic()
         if thumb is not None:
             thumb=None;window.queue_draw();layers['dock'].queue_draw()
-    elif candidate and time.monotonic()-thumb_since>.42:
+    elif candidate and thumb is None and time.monotonic()-thumb_since>.42:
         thumb_since=time.monotonic()+1.1
         win=matching(candidate)
         if win:
@@ -1274,6 +1314,11 @@ def monitor_policy():
     was_covered=covered
     on_battery=value('/sys/class/power_supply/AC*/online','1')=='0' or value('/sys/class/power_supply/BAT*/status')=='Discharging'
     animation.battery=on_battery
+    d['on_battery']=on_battery
+    extra=globals().get('other_outputs',[])
+    for view in extra:
+        view.covered=False
+        view.on_battery=on_battery
     covered=False;game=None;local_game=None
     current=screen.get_active_workspace()
     enabled=config.get('gaming',True)
@@ -1282,43 +1327,72 @@ def monitor_policy():
         x,y,w,h=win.get_geometry()
         local=geo.x<=x+w/2<geo.x+width and geo.y<=y+h/2<geo.y+height
         visible=current and win.is_visible_on_workspace(current) and not win.is_minimized()
-        if local:
-            if visible and (win.is_fullscreen() or win.is_maximized()):covered=True
+        if visible and (win.is_fullscreen() or win.is_maximized()):
+            if local:covered=True
+            for view in extra:
+                g=view.geo
+                if g.x<=x+w/2<g.x+g.width and g.y<=y+h/2<g.y+g.height:view.covered=True
         if enabled and runtime.game_process(win.get_pid(),config.get('games',[])):
             game=win
             if local and visible:local_game=win
+    d['hidden']=animation.locked or (covered and not quick)
     if was_covered and not covered:window.queue_draw()
     if gaming!=bool(game):
         gaming=bool(game);animation.gaming=gaming;sync_theme()
-        for view in globals().get('other_outputs',[]):view.animation.gaming=gaming
+        for view in extra:
+            view.gaming=view.animation.gaming=gaming
+            view.window.queue_draw()
         d['gaming']=gaming;window.queue_draw()
         if '--shell' in sys.argv:
             if gaming:playing_file.touch()
             else:playing_file.unlink(missing_ok=True)
     animation.overlay(local_game.get_xid() if local_game and config.get('hud') else None,d)
-last_sky=last_road=0
+last_road=last_panel=last_sky=0
 def scenery_frame():
-    global last_scene,last_sky,last_road
+    global last_scene,last_road,last_panel,last_sky
     now=time.monotonic()
     active=not (gaming or animation.locked)
     if active and not covered and config.get('live',True):
-        # A single dirty region per frame; less frequent rain and skyline on battery.
+        # Fast local motion, slower parallax. Share the same clock so large
+        # repaints replace, rather than duplicate, a pending wheel update.
         top=geo.y-window.get_position()[1]
-        if now-last_road>=(.50 if on_battery else .09):
+        road_due=now-last_road>=(.18 if on_battery else .09)
+        scene_due=now-last_scene>=(.36 if on_battery else .185)
+        if road_due:
             last_road=now
             window.queue_draw_area(0,int(height*797/941+top),width,math.ceil(height*144/941)+2)
-        if now-last_scene>=(.50 if on_battery else .185):
+        if scene_due:
             last_scene=now
-            if now-last_sky>1.15 or H<650:
+            # Include the sky above the skyline on its own cadence.
+            if now-last_sky>=(.7 if on_battery else .35):
                 last_sky=now
-                window.queue_draw_area(0,int(125*scale),width,max(1,int((H-135)*scale)))
+                window.queue_draw_area(0,0,width,math.ceil(height*.85+top)+1)
             else:
-                window.queue_draw_area(0,int(height*.23+top),width,math.ceil(height*.60)+1)
-        else:
+                window.queue_draw_area(0,int(height*.23+top),width,math.ceil(height*.62)+1)
+        if on_battery and not scene_due and not road_due:
+            for x,y,w,h in ((855,721,25,56),(1002,720,42,75)):
+                window.queue_draw_area(int(width*x/1672),int(height*y/941+top),
+                                       math.ceil(width*w/1672)+2,math.ceil(height*h/941)+2)
+        elif not scene_due or not road_due:
             window.queue_draw_area(int(width*760/1672),int(height*654/941+top),
-                                   math.ceil(width*519/1672)+1,math.ceil(height*184/941)+1)
-    if active and quick:layers['quick'].queue_draw()
-    GLib.timeout_add(420 if not active else 175 if on_battery else 110 if covered else 48,scenery_frame)
+                                   math.ceil(width*546/1672)+2,math.ceil(height*191/941)+2)
+    if active:
+        for view in globals().get('other_outputs',[]):
+            if view.covered or view.animation.locked or not view.config.get('live',True):continue
+            if now-view.last_scene>=(.36 if on_battery else .185):
+                view.last_scene=view.last_road=now
+                view.window.queue_draw()
+            else:
+                view.window.queue_draw_area(int(view.width*.45),int(view.height*.69),
+                                            math.ceil(view.width*.34),math.ceil(view.height*.21))
+    if active and quick and not inbox.visible and not devices.kind and now-last_panel>.115:
+        last_panel=now
+        layers['quick'].queue_draw()
+    visible=any(not view.covered and view.config.get('live',True)
+                for view in globals().get('other_outputs',[]))
+    idle=not visible and (covered or not config.get('live',True))
+    delay=400 if not active or (idle and not quick) else 120 if idle else 62 if on_battery else 48
+    GLib.timeout_add(delay,scenery_frame)
     return False
 if not secondary:GLib.timeout_add(42,scenery_frame)
 last_logo=0
@@ -1332,11 +1406,12 @@ def orbit_frame():
 if not secondary:GLib.timeout_add(40,orbit_frame)
 def wave_frame():
     if d.get('playing') and not gaming and not animation.locked and (quick or not covered):
-        window.queue_draw_area(int(997*scale),int((max(37,min(108,H-570))+306)*scale),int(117*scale),int(18*scale))
+        if not quick:
+            window.queue_draw_area(int(997*scale),int((max(37,min(108,H-570))+341)*scale+geo.y-window.get_position()[1]),int(117*scale),math.ceil(19*scale))
         if quick and not inbox.visible:layers['quick'].queue_draw_area(int(78*scale),int(342*scale),int(117*scale),int(18*scale))
     return True
 if not secondary:
-    GLib.timeout_add(50,wave_frame)
+    GLib.timeout_add(80,wave_frame)
     GLib.timeout_add(200,repaint_bar)
 GLib.timeout_add(700,reserve)
 def adaptive_tick():
@@ -1350,12 +1425,13 @@ def periodic():
     try:
         newer=json.loads(prefs.read_text())
         if newer!=config:
-            config=newer;sync_theme();catalog()
+            config=newer;sync_theme();catalog();window.queue_draw()
             if not secondary and '--shell' in sys.argv:GLib.idle_add(update_targets)
     except (OSError,ValueError):pass
     if secondary:return True
     monitor_policy()
-    if idle_memory.due(animation.locked or covered,time.monotonic()):
+    all_hidden=covered and all(view.covered for view in globals().get('other_outputs',[]))
+    if idle_memory.due(animation.locked or all_hidden,time.monotonic()):
         icons.clear()
         for view in globals().get('other_outputs',[]):view.icons.clear()
         runtime.trim_unused()
@@ -1374,7 +1450,15 @@ def periodic():
         if layers['quick'].get_visible():layers['quick'].queue_draw()
         if gaming and not covered:window.queue_draw_area(0,0,width,int(140*scale))
         return True
-    return refresh()
+    if not config.get('live',True):return refresh()
+    # Refresh telemetry and the clock without invalidating the whole wallpaper.
+    layers['top'].queue_draw()
+    window.queue_draw_area(0,0,width,math.ceil(170*scale))
+    if not quick:
+        window.queue_draw_area(int(919*scale),int((max(37,min(108,H-570))-1)*scale+geo.y-window.get_position()[1]),
+                               math.ceil(272*scale),math.ceil(516*scale))
+    else:layers['quick'].queue_draw()
+    return True
 GLib.timeout_add_seconds(1,periodic)
 
 def attach_outputs():
@@ -1387,6 +1471,7 @@ def attach_outputs():
         view.ready_path=path
         view.secondary=True
         view.background_surface=background_surface
+        view.scene_cache=scene_cache
         spec.loader.exec_module(view)
         outputs.append(view)
     return outputs

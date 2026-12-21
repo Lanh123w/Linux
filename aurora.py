@@ -409,3 +409,71 @@ def blossoms(c,h,t,low=False):
         c.set_source_rgba(1,.91,.99,opacity*.8);c.set_line_width(.15)
         c.move_to(-.85,0);c.line_to(.5,-.05);c.stroke();c.restore()
     c.restore()
+
+def atmosphere(c,h,t,low=False):
+    """Small moving light sources in original artwork coordinates, no frame cache."""
+    c.save()
+    c.scale(1200/1672,h/941)
+    left,top,right,bottom=c.clip_extents()
+    if top<410:
+        # Vary star brightness independently. Slow high-altitude trails have
+        # a long fade, including on displays with no widget overlay.
+        for i in range(28 if low else 70):
+            x=(i*547.33+12+t*1.25)%1390
+            y=15+(i*93.7)%273
+            a=(.5+.5*sin(t*(1.4+.1*(i%6))+i*3.61))**3
+            c.set_source_rgba(.71,.9,1,.23+.73*a)
+            c.arc(x,y,.55+1.05*a,0,2*pi);c.fill()
+            if a>.8:glow(c,x,y,6,'79cdff',.48)
+        for i in range(3):
+            p=(t*.13+i*.37)%1
+            x=1450-p*1230
+            y=45+89*i+p*156
+            g=cairo.LinearGradient(x,y,x+135,y-17)
+            g.add_color_stop_rgba(0,.58,.89,1,.78*sin(pi*p))
+            g.add_color_stop_rgba(1,.34,.48,1,0)
+            c.set_source(g);c.set_line_width(1.2)
+            c.move_to(x,y);c.rel_line_to(135,-17);c.stroke()
+            glow(c,x,y,7,'9bdcff',sin(pi*p))
+        # Highlights sweep around the upper limb of the moon.
+        for i in range(2):
+            phase=(t*.085+i*.5)%1
+            a=3.68+phase*1.62
+            x,y=998+275*cos(a),518+275*sin(a)
+            glow(c,x,y,34,'81caff',.52*sin(pi*phase))
+            c.set_source_rgba(.62,.84,1,.55*sin(pi*phase))
+            c.set_line_width(1.8);c.arc(998,518,275,a-.08,a);c.stroke()
+    if left<420 and bottom>225 and top<640:
+        # Wind travels through the blossom canopy.
+        for i in range(13 if low else 30):
+            x=24+(i*113)%343
+            y=234+(i*77)%320+.26*x
+            phase=2.1*t-x*.019+i*.57
+            glow(c,x+6*sin(phase),y+4*cos(phase),12+i%9,'ff54dd',.32*(.5+.5*sin(phase)))
+    if bottom>475 and top<720:
+        # Light trails on the elevated road, behind the vehicle.
+        for i in range(6 if low else 11):
+            u=(i*.618+t*(.075 if i%2 else -.094))%1
+            x=520+1152*u
+            y=696-200*u-17*u*u-5*(i%2)
+            if 860<x<1290 and y>645:continue
+            col='ff5bab' if i%2 else '92f9ff'
+            length=(-1 if i%2 else 1)*(9+21*u)
+            g=cairo.LinearGradient(x,y,x+length,y-length*.19)
+            g.add_color_stop_rgba(0,*rgb(col),.95)
+            g.add_color_stop_rgba(1,*rgb(col),0)
+            c.set_source(g);c.set_line_width(1.5+u)
+            c.move_to(x,y);c.rel_line_to(length,-length*.19);c.stroke()
+            glow(c,x,y,6+4*u,col,.88)
+    if bottom>737:
+        # Expanding rain rings, masked away from the car.
+        for i in range(12 if low else 26):
+            age=(t*.86+i*.618)%1
+            y=743+(i*77.31)%193
+            x=(i*353.21+travel(t)*(.23 if y<800 else 1.08))%1672
+            if 819<x<1320 and y<810:continue
+            c.save();c.translate(x,y);c.scale(1,.16)
+            c.set_source_rgba(.52,.76,1,.65*(1-age))
+            c.set_line_width(2.4);c.arc(0,0,3+23*age,0,2*pi);c.stroke()
+            c.restore()
+    c.restore()
