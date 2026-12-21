@@ -170,6 +170,8 @@ Trên Cinnamon X11, `bash install.sh` cài tiện ích `nova-motion@nova`. Phiê
 
 ### Hình nền động trên laptop và màn rời
 
+Nhấp chuột phải vào vùng trống trên desktop → **Đổi hình nền động…** rồi bấm vào ảnh để áp dụng cho cả hai màn hình. Dấu ✓ chỉ cảnh hiện tại. Chọn **Đóng** để giữ nguyên. Có bốn cảnh gồm Thành phố neon, Hồ cực quang, Hoàng hôn điện tử và Vành đai vũ trụ. Lựa chọn được lưu tại `~/.config/nova-os/settings.json` và tự nạp khi vào NOVA. Màn đăng nhập và màn khóa giữ hình nền riêng.
+
 Bấm logo NOVA → Cá nhân hóa → **Hình nền động và ánh sáng theo giờ**. Khi cài mới, tùy chọn này mặc định bật. NOVA giữ lựa chọn đã lưu khi nâng cấp.
 
 Hai màn hình dùng chung ảnh nền, lớp thành phố và bộ hẹn giờ. Bầu trời, quầng sáng hành tinh, đèn trên cầu, cánh hoa, bánh xe và mặt đường chuyển động theo các nhịp riêng. Màn phụ chỉ hiện nền và menu mép trái. Khi chạy pin, NOVA ưu tiên vùng bánh xe, giảm tần suất đọc GPU và vẽ cảnh xa. Màn bị cửa sổ toàn màn hình hoặc phóng to che sẽ tạm dừng vẽ nền. Khi khóa máy hoặc chơi game, cả hai màn dừng hiệu ứng nền.

@@ -152,3 +152,18 @@ def light_bands(t,low):
 for low in (False,True):
     assert all(a!=b for a,b in zip(light_bands(3,low),light_bands(3.6,low)))
 print('PASS animated sky, moon, bridge and road in both power modes')
+
+import landscapes
+for name in landscapes.names:
+    thumb=landscapes.thumbnail(name)
+    assert thumb.get_width()==288 and thumb.get_height()==162
+    if name=='city':continue
+    for battery in (True,False):
+        def landscape_frame(t):
+            image=landscapes.base(name,320)
+            context=cairo.Context(image)
+            context.scale(320/1200,320/1200)
+            landscapes.motion(context,675,name,t,battery)
+            return hashlib.sha256(image.get_data()).digest()
+        assert landscape_frame(1)!=landscape_frame(1.6)
+print('PASS wallpaper thumbnails and live scenes on AC and battery')

@@ -13,8 +13,14 @@ from system_info import data as d,history,start
 from math import pi,sin,cos
 root=Path(__file__).resolve().parent
 # Each output has its own widget state, but uses the same decoded pixels.
+import landscapes
+prefs=Path.home()/'.config/nova-os/settings.json'
+try:config=json.loads(prefs.read_text())
+except (OSError,ValueError):config={}
+scene_key=config.get('wallpaper','city')
+if not isinstance(scene_key,str) or scene_key not in landscapes.names:scene_key='city'
 if 'background_surface' not in globals():
-    background_surface=cairo.ImageSurface.create_from_png(str(root/'city.png'))
+    background_surface=landscapes.base(scene_key)
 ready_path=globals().get('ready_path',os.environ.get('NOVA_READY'))
 cyan='48ddff'; violet='af53ff'; white='f4f6ff'; muted='b4bfe4'
 icons={}; apps=[]; dock=[]; hits=[]
@@ -37,9 +43,6 @@ trail=[];wheel_apps=[];grabbed=None
 thumb=None;thumb_name=None;thumb_since=0
 album=None;album_color='343979'
 
-prefs=Path.home()/'.config/nova-os/settings.json'
-try: config=json.loads(prefs.read_text())
-except (OSError,ValueError): config={}
 light=config.get('light',False)
 def save():
     prefs.parent.mkdir(parents=True,exist_ok=True)
@@ -372,7 +375,9 @@ def draw(widget,ctx):
         live=config.get('live',True) and not gaming
         t=time.monotonic() if live else 0
         mouse=(max(-1,min(1,hover[0]/600-1)),max(-1,min(1,hover[1]/H*2-1))) if live else (0,0)
-        if live:
+        if live and scene_key!='city':
+            landscapes.motion(c,H,scene_key,last_scene or t,on_battery)
+        elif live:
             global waterfront
             if waterfront is None:
                 if not scene_cache:scene_cache['city']=aurora.Waterfront(background_surface)
@@ -1011,10 +1016,39 @@ def click(w,e):
     dispatch_click(w,e)
     return True
 
+def set_scene(key):
+    global scene_key,background_surface,waterfront,frost,last_scene,last_road
+    if not isinstance(key,str) or key not in landscapes.names or key==scene_key:return
+    surface=landscapes.base(key)
+    glass=aurora.glass(surface)
+    scene_cache.clear()
+    scene_key=key
+    waterfront=None
+    last_scene=last_road=0
+    background_surface=animation.bg=surface
+    frost=glass
+    for view in globals().get('other_outputs',[]):
+        view.scene_key=key
+        view.background_surface=view.animation.bg=surface
+        view.waterfront=None
+        view.last_scene=view.last_road=0
+        view.window.queue_draw()
+    refresh()
+    GLib.idle_add(runtime.trim_unused)
+
+def pick_scene(owner):
+    chosen=landscapes.choose(owner,scene_key)
+    if chosen:
+        set_scene(chosen)
+        config.update(wallpaper=chosen,live=True)
+        save()
+        refresh()
+
 def desktop_menu(e):
     from explorer import glass_menu
     glass_menu(window,e,[
         ('Tệp NOVA',lambda:external(sys.executable,'-B',str(root/'explorer.py'))),
+        ('Đổi hình nền động…',lambda:globals().get('main_picker',pick_scene)(window)),
         ('Cá nhân hóa',preferences),
         ('Màn hình',lambda:external('cinnamon-settings','display')),
         ('Cài đặt hệ thống',lambda:external('cinnamon-settings')),
@@ -1352,7 +1386,21 @@ def scenery_frame():
     global last_scene,last_road,last_panel,last_sky
     now=time.monotonic()
     active=not (gaming or animation.locked)
-    if active and not covered and config.get('live',True):
+    landscape=scene_key!='city'
+    if active and landscape and not covered and config.get('live',True):
+        if now-last_scene>=(.23 if on_battery else .115):
+            last_scene=now
+            # Refresh only the landscape's moving band plus the small core.
+            top=geo.y-window.get_position()[1]
+            start,end={'sunset':(.65,1),'polar':(.18,.91),'orbit':(.23,.74)}[scene_key]
+            window.queue_draw_area(0,int(height*start+top),width,math.ceil(height*(end-start))+2)
+            if scene_key=='sunset':
+                window.queue_draw_area(int(727*scale),int(height*.475+top-94*scale),
+                                       math.ceil(190*scale),math.ceil(188*scale))
+            if now-last_sky>1:
+                last_sky=now
+                window.queue_draw_area(0,0,width,math.ceil(height*.54))
+    elif active and not covered and config.get('live',True):
         # Fast local motion, slower parallax. Share the same clock so large
         # repaints replace, rather than duplicate, a pending wheel update.
         top=geo.y-window.get_position()[1]
@@ -1379,7 +1427,11 @@ def scenery_frame():
     if active:
         for view in globals().get('other_outputs',[]):
             if view.covered or view.animation.locked or not view.config.get('live',True):continue
-            if now-view.last_scene>=(.36 if on_battery else .185):
+            if landscape:
+                if now-view.last_scene>=(.30 if on_battery else .16):
+                    view.last_scene=now
+                    view.window.queue_draw()
+            elif now-view.last_scene>=(.36 if on_battery else .185):
                 view.last_scene=view.last_road=now
                 view.window.queue_draw()
             else:
@@ -1392,6 +1444,7 @@ def scenery_frame():
                 for view in globals().get('other_outputs',[]))
     idle=not visible and (covered or not config.get('live',True))
     delay=400 if not active or (idle and not quick) else 120 if idle else 62 if on_battery else 48
+    if landscape and not idle and active:delay=120
     GLib.timeout_add(delay,scenery_frame)
     return False
 if not secondary:GLib.timeout_add(42,scenery_frame)
@@ -1426,6 +1479,7 @@ def periodic():
         newer=json.loads(prefs.read_text())
         if newer!=config:
             config=newer;sync_theme();catalog();window.queue_draw()
+            if not secondary:set_scene(config.get('wallpaper','city'))
             if not secondary and '--shell' in sys.argv:GLib.idle_add(update_targets)
     except (OSError,ValueError):pass
     if secondary:return True
@@ -1472,6 +1526,7 @@ def attach_outputs():
         view.secondary=True
         view.background_surface=background_surface
         view.scene_cache=scene_cache
+        view.main_picker=pick_scene
         spec.loader.exec_module(view)
         outputs.append(view)
     return outputs
