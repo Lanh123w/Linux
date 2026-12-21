@@ -1,4 +1,5 @@
 # NOVA OS 2 • Cyberpunk
+[**NOVA AI Control Center** • Cài Core, model offline và xem giới hạn](ai-core/README.md)
 
 NOVA dùng phiên Cinnamon X11 và Muffin của Mint 22.3. Chỉ màn hình chính NOVA hiện thanh trên, widget, Dock và Quick Settings. Màn phụ hiển thị hình nền động và mở menu vòng cung khi rê chuột sát mép trái. Màu neon, giao diện kính, tốc độ và thứ tự dock được lưu chung. Các cửa sổ ứng dụng tiếp tục hoạt động theo bố cục màn hình mở rộng của Linux.
 
